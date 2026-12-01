@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.28-commerce.17",
+  "version": "2026.12.01-commerce.18",
   "source": "YorkeAI self-host runtime",
   "includedReleases": [
     "mail-delivery",
@@ -32,7 +32,8 @@
     "mail-delivery-type-time-and-telegram-direct-renewal-v2.0.0",
     "manual-dedicated-telegram-expiry-reminders-v2.0.1",
     "telegram-message-state-and-watch-undo-v2.0.2",
-    "administrator-top-up-reconciliation-v2.0.3"
+    "administrator-top-up-reconciliation-v2.0.3",
+    "esim-telegram-polling-recovery-v2.0.4"
   ],
   "portabilityChanges": [
     "authorize-site-outlook.mjs",
@@ -100,7 +101,7 @@
     "commerce/warehouse.mjs": "22d55b2eb7b17a838536796cfc5ae40fdbfca0cfd4b428d0e44b944521f9f564",
     "deploy/Caddyfile.example": "3302876da1cd6f2f5757345ea54e79c9f79e709f7173a63000c0ebdd90bea60b",
     "deploy/install-windows.ps1": "e1677b7921e861fca6923ab0f629905de4684466aa67185dcaf3281d05a258bb",
-    "deploy/runtime.example.json": "ae7756645fd6c6790b90c05139e82ed103e39ec93e18ed73a3d1ca1b34fe00c5",
+    "deploy/runtime.example.json": "658d47f40a501b3985e7d100c9f9adab185602c7a8b97ed142918d944a2f60c2",
     "deploy/start-windows.ps1": "f1a91a39e8900435f463d12266d7aacb9b295149542ca94142eb474c54795d62",
     "dist/client/.assetsignore": "14ce8d5101f6d8f172242053466d44f5e2cd622dee81db53c14bd445c25d1942",
     "dist/client/.vite/manifest.json": "9b0053bae81361df940fda27bfb84554cb159d4d0d8383dd9657f47ec7feb91e",
@@ -233,8 +234,8 @@
     "drizzle/meta/_journal.json": "83707552cb2e8464125bf6da9d6391a8f86273e98adc25ff1da77afdc6436734",
     "initialize.mjs": "32dd89b9b7439f20822c2a723bc9a9dc06371464c130d2b472d210eb22473ff9",
     "outlook-mail.mjs": "bfaa0e528b3410949e1881490c867a4fb91247715d798173d2b3b9cf335a4437",
-    "package-lock.json": "e79426947944f8c7fcd4177f78d86ae9ef0d771e71a10c113e28d1920c2396a9",
-    "package.json": "364addff171f6da3c06ea936ea169fc150c093bd7408a5ade25cf2bf123190ae",
+    "package-lock.json": "c5b7ce5b1426c2ccca2e35512658ac122435c0dd8d3076ad68ef0af18349f66b",
+    "package.json": "b3b707a142548cc4f7f45b71ded70c3ae5bd02cb1fc45a5ae98089d8c25b1a24",
     "private-template-archive.mjs": "eb4817f4a57b85c0202774311f180349b7035055c16e52205bc0b7838018ead3",
     "public-auth.mjs": "24739e3ab8fe1faf2c505868b9e9fe75fd217a38d4b9b50920ac670773706863",
     "registration.mjs": "2cab28245e400ea96877291d2c498bf0121d72e4f600ad3ccec7d54833a6daf3",
@@ -252,7 +253,7 @@
     "resource-operations/esim-purchases.mjs": "79573360e439f1f991ec34afeec12c41d6feac8057280091739621b7a2d97f58",
     "resource-operations/esim-renewals.mjs": "1c93a628dd71283436c59cf58b0989e280e98fd1c7ac0b49059557d44b550ca3",
     "resource-operations/esim-supplier.mjs": "39b0a5ffe83d80bb00c220ebf0952cd74caeeb6c71a0da8c34d8a2615e2bac1d",
-    "resource-operations/esim-telegram-actions.mjs": "dd14e4688065986ecef2719e191c3765047a0c20eee50612e5d06df1f9955fb8",
+    "resource-operations/esim-telegram-actions.mjs": "8b25abb3fd7d4c65ed5267270ae468ef9caaf5e80441b39b7ab150a072fa820b",
     "resource-operations/esim-watches.mjs": "72a5f6e5373f9b7f94ef9f984cfb74ef7a2da40ceaf338447aac4d6e95c15b59",
     "resource-operations/jszip.cjs": "acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e",
     "resource-operations/portal.js": "63b22d5582ab84d4df38ad25a956a14b016fd3b3d990fe0aa51290e613834ad5",
@@ -272,7 +273,7 @@
     "test/catalog-integration.test.mjs": "eef6a1841fa56f6161439297b0e1f575469355d91df9b191145d8e4303bc19c4",
     "test/deposits-integration.test.mjs": "45242d4025ebbc1fd3e53c0294dadb7385019ba36304314ccf00ec764db333f2",
     "test/esim-reminders-integration.test.mjs": "65336b680fa095953039d7072f242ba68b404b81f1749591e3cfc494ee8f5dc3",
-    "test/esim-telegram-actions-integration.test.mjs": "b4821f39676ba2e65e8a9b743d5956f75a782f232844d12dae62553f86e8be08",
+    "test/esim-telegram-actions-integration.test.mjs": "aaa08dfb47a2ef105f79461a7bbb1a7d355f93a9f1e8883245f8026c78026c9c",
     "test/fresh-install.test.mjs": "ae6dfc8cca116205aff7e32bd6db5130ec5be7ee6f9da6684d56b3f6763aa8cf",
     "test/mail-history-integration.test.mjs": "40698a2d147a0031916a972384b2c58fd090e67494f35b26928fa437b45175d3",
     "test/purchases-integration.test.mjs": "639f17a2faf00d49feada35cc9d45789e7bf561237ad0f0ac81224c78fe233e0",

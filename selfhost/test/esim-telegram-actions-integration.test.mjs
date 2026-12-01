@@ -23,7 +23,7 @@ function fixture(t, overrides={}, seed) {
   let updates=[], owner=baseUser, previewEnabled=true, profile, settlementStatus='succeeded', failNotice=false, throwSubmit=false, failEdit=false;
   const item={esimTranNo:'line-1',packageName:'Three gigabytes',packageCode:'PLAN-1',iccid:'1234567890123456789',expiredTime:new Date(clock+4*day).toISOString()};
   profile=item;
-  const calls=[], submitted=[], receipts=new Map(), watches=new Map();
+  const calls=[], submitted=[], receipts=new Map(), watches=new Map(), failures=new Map();
   const result=()=>({id:batchId,records:[{batchId,status:settlementStatus,receipt:settlementStatus==='succeeded'?'receipt-example':null,
     amountRaw:12345,expiredTime:new Date(clock+30*day).toISOString(),error:null}]});
   let lastRevision=0;
@@ -54,6 +54,7 @@ function fixture(t, overrides={}, seed) {
     transport:async(token,method,data)=>{
       assert.equal(token,dedicated,'the shared bot must never be polled');
       calls.push({method,data});
+      if (failures.get(method)?.length) throw failures.get(method).shift();
       if (method==='getMe') return {id:200,is_bot:true};
       if (method==='getChat') return {id:55,type:'private'};
       if (method==='getWebhookInfo') return {url:''};
@@ -88,7 +89,9 @@ function fixture(t, overrides={}, seed) {
   return {
     get actions(){return actions;}, config, item, calls, submitted, watches, options,issue,query,settle,root,
     async step(batch=[]) {updates=batch;await actions.runOnce?.();await settle();},
-    advance:ms=>clock+=ms, state:status=>settlementStatus=status,
+    advance:ms=>clock+=ms, now:()=>clock, state:status=>settlementStatus=status,
+    failTransport:(method,error)=>failures.set(method,[...(failures.get(method)||[]),error]),
+    pollRequests:()=>calls.filter(call=>call.method==='getUpdates').map(call=>call.data),
     failNotice:()=>failNotice=true, failEdit:(status)=>failEdit=status, throwSubmit:()=>throwSubmit=true,
     disablePreview:()=>previewEnabled=false, setProfile:value=>profile=value,
     disableOwner:()=>owner={...baseUser,enabled:false},
@@ -312,4 +315,217 @@ test('missing opt-in and shared token fail closed without polling; unknown updat
   await f.step();
   assert.equal(f.calls.length,before);
   assert.ok(f.calls.every(call=>!['setWebhook','deleteWebhook'].includes(call.method)));
+});
+
+test('Telegram polling diagnoses sanitized failures, honors rate limits and recovers',async t=>{
+  const f=fixture(t);
+  await f.step();
+  const message=await f.issue();
+  const secret='12345:private-bot-token and untrusted payload';
+  const limited=Object.assign(Error(secret),{status:429,retryAfter:45});
+  f.failTransport('getUpdates',limited);
+  await f.step();
+  assert.equal(f.actions.status.ready,false);
+  assert.equal(f.actions.status.reason,'dedicated_bot_unavailable');
+  assert.equal(f.actions.status.lastError.stage,'get_updates');
+  assert.ok(f.actions.status.lastError.httpStatus===429||f.actions.status.lastError.errorCode===429);
+  assert.equal(f.actions.status.consecutiveFailures,1);
+  assert.ok(!JSON.stringify(f.actions.status).includes(secret),'do not disclose exception messages or payload');
+  assert.ok(f.actions.status.retryAt>=f.now()+45_000,'server-provided rate limit must be respected');
+  const retry=f.actions.status.retryAt;
+  const before=f.pollRequests().length;
+  await f.step();
+  assert.equal(f.pollRequests().length,before,'no request during the backoff window');
+  f.advance(retry-f.now()+1);
+  await f.step();
+  assert.equal(f.actions.status.ready,true);
+  assert.equal(f.actions.status.consecutiveFailures,0);
+  assert.ok(f.actions.status.lastPollAt);
+  assert.equal(f.actions.status.lastError.stage,'get_updates','retain last failure for diagnosis after recovery');
+  const renew=message.reply_markup.inline_keyboard[0][0].callback_data;
+  await f.step([f.query(renew),f.query(renew)]);
+  assert.equal(f.submitted.length,1,'callback recovery preserves durable duplicate charge protection');
+});
+
+test('repeated transport timeouts fall back to short polls and restore long polling on recovery',async t=>{
+  const f=fixture(t);
+  await f.step();
+  assert.equal(f.pollRequests().at(-1).timeout,10);
+  assert.equal(f.actions.status.pollMode,'long');
+  for (let n=0;n<2;n++) {
+    f.failTransport('getUpdates',new DOMException('contains private data','TimeoutError'));
+    await f.step();
+    assert.equal(f.actions.status.ready,false);
+    assert.equal(f.actions.status.lastError.stage,'get_updates');
+    assert.equal(f.actions.status.lastError.category,'timeout');
+    assert.equal(f.actions.status.consecutiveFailures,n+1);
+    assert.ok(!JSON.stringify(f.actions.status).includes('contains private data'));
+    if (Number.isFinite(f.actions.status.retryAt)&&f.actions.status.retryAt>f.now()) f.advance(f.actions.status.retryAt-f.now()+1);
+  }
+  assert.equal(f.actions.status.pollMode,'short');
+  // The fallback must avoid oscillating between long/short polls too quickly.
+  f.advance(60_000);
+  for (let n=0;n<3;n++) {
+    await f.step();
+    assert.equal(f.pollRequests().at(-1).timeout,2);
+    assert.equal(f.actions.status.ready,true);
+    assert.equal(f.actions.status.consecutiveFailures,0);
+  }
+  assert.equal(f.actions.status.pollMode,'long');
+  await f.step();
+  assert.equal(f.pollRequests().at(-1).timeout,10);
+});
+
+test('private owner messages do not block authorized callbacks; unknown consumer updates still pause',async t=>{
+  const f=fixture(t);
+  await f.step([
+    {update_id:1,message:{text:'普通信息',chat:{id:55,type:'private'},from:{id:55,is_bot:false}}},
+    {update_id:2,edited_message:{text:'修改内容',chat:{id:55,type:'private'},from:{id:55,is_bot:false}}}
+  ]);
+  assert.equal(f.actions.status.ready,true);
+  assert.equal(f.submitted.length,0);
+  const message=await f.issue();
+  await f.step([f.query(message.reply_markup.inline_keyboard[0][0].callback_data)]);
+  assert.equal(f.submitted.length,1);
+  const oldCount=f.pollRequests().length;
+  await f.step([{update_id:1000,message:{text:'foreign',chat:{id:80,type:'private'},from:{id:80}}}]);
+  assert.equal(f.actions.status.reason,'unexpected_bot_updates');
+  assert.equal(f.actions.status.ready,false);
+  await f.step();
+  assert.equal(f.pollRequests().length,oldCount+1,'do not consume later updates after foreign update');
+});
+
+test('polling consumer conflict is fail closed, not a reason to overwrite or remove a webhook',async t=>{
+  const f=fixture(t);
+  f.failTransport('getUpdates',Object.assign(Error('sensitive error detail'),{status:409}));
+  await f.step();
+  assert.equal(f.actions.status.ready,false);
+  assert.equal(f.actions.status.reason,'telegram_update_consumer_conflict');
+  assert.equal(f.actions.status.lastError.stage,'get_updates');
+  assert.ok(f.pollRequests().length===1);
+  await f.step();
+  assert.ok(f.pollRequests().length===1);
+  assert.equal(f.submitted.length,0);
+  assert.ok(f.calls.every(call=>!['setWebhook','deleteWebhook'].includes(call.method)));
+});
+
+test('startup recovery guard never executes unclaimed callbacks in backlog and accepts a fresh click after empty poll',async t=>{
+  const f=fixture(t);
+  await f.step();
+  const message=await f.issue();
+  const renew=message.reply_markup.inline_keyboard[0][0].callback_data;
+  const callback=f.query(renew);
+  f.config.bindings.TELEGRAM_ESIM_RECOVERY_RECONFIRM='1';
+  await f.restart();
+  assert.equal(f.actions.status.ready,false);
+  await f.step([callback]);
+  assert.equal(f.pollRequests().at(-1).timeout,0);
+  assert.equal(f.actions.status.ready,false);
+  assert.equal(f.actions.status.reconfirming,true);
+  assert.equal(f.submitted.length,0);
+  assert.equal(f.persisted(10).operation,null);
+  assert.ok(f.calls.some(call=>call.method==='answerCallbackQuery'&&call.data.callback_query_id===callback.callback_query.id));
+  await f.step();
+  assert.equal(f.pollRequests().at(-1).timeout,0);
+  assert.equal(f.pollRequests().at(-1).offset,callback.update_id+1);
+  assert.equal(f.actions.status.ready,true);
+  assert.equal(f.actions.status.reconfirming,false);
+  await f.step([f.query(renew),f.query(renew)]);
+  assert.equal(f.submitted.length,1);
+  assert.equal(f.persisted(10).phase,'done');
+});
+
+test('malformed poll replies and network exceptions never expose raw transport details',async t=>{
+  const f=fixture(t);
+  await f.step();
+  const secret='https://api.telegram.org/bot12345:super-secret/getUpdates';
+  const error=new TypeError(secret,{cause:Object.assign(new Error('private query payload'),{code:'ECONNRESET'})});
+  f.failTransport('getUpdates',error);
+  await f.step();
+  assert.equal(f.actions.status.ready,false);
+  assert.equal(f.actions.status.lastError.stage,'get_updates');
+  assert.equal(f.actions.status.lastError.category,'network');
+  assert.equal(f.actions.status.lastError.cause,'ECONNRESET');
+  assert.ok(!JSON.stringify(f.actions.status).includes(secret));
+  assert.ok(!JSON.stringify(f.actions.status).includes('private query payload'));
+  if (Number.isFinite(f.actions.status.retryAt)&&f.actions.status.retryAt>f.now()) f.advance(f.actions.status.retryAt-f.now()+1);
+  await f.step({invalid:'malformed response containing private content'});
+  assert.equal(f.actions.status.ready,false);
+  assert.equal(f.actions.status.lastError.stage,'parse_updates');
+  assert.equal(f.actions.status.lastError.category,'invalid_response');
+  assert.ok(!JSON.stringify(f.actions.status).includes('malformed response containing private content'));
+  assert.equal(f.submitted.length,0);
+});
+
+test('recovery guard does not consume foreign update batches or resubmit selected actions',async t=>{
+  const f=fixture(t);
+  await f.step();
+  const payload=await f.issue();
+  const renew=payload.reply_markup.inline_keyboard[0][0].callback_data;
+  await f.step([f.query(renew)]);
+  assert.equal(f.submitted.length,1);
+  f.config.bindings.TELEGRAM_ESIM_RECOVERY_RECONFIRM='1';
+  await f.restart();
+  await f.step([f.query(renew),{update_id:900,message:{text:'foreign',chat:{id:80,type:'private'},from:{id:80}}}]);
+  assert.equal(f.submitted.length,1);
+  assert.equal(f.actions.status.ready,false);
+  assert.equal(f.actions.status.reason,'unexpected_bot_updates');
+  const before=f.pollRequests().length;
+  await f.step();
+  assert.equal(f.pollRequests().length,before);
+  assert.equal(f.persisted(10).phase,'done');
+});
+
+test('recovery guard safely acknowledges the private owner’s stale and inaccessible callback messages',async t=>{
+  const f=fixture(t);
+  await f.step();
+  const reminder=await f.issue();
+  const renew=reminder.reply_markup.inline_keyboard[0][0].callback_data;
+  f.config.bindings.TELEGRAM_ESIM_RECOVERY_RECONFIRM='1';
+  await f.restart();
+  const pruned=f.query(`yorke-esim:r:${'f'.repeat(24)}`,99);
+  const inaccessible=f.query(renew,10,{message:{message_id:10,date:0,chat:{id:55,type:'private'}}});
+  await f.step([pruned,inaccessible]);
+  assert.equal(f.actions.status.reason,'reconfirming_backlog');
+  assert.equal(f.actions.status.reconfirmedCallbacks,2);
+  assert.equal(f.submitted.length,0);
+  assert.equal(f.persisted(10).operation,null);
+  await f.step();
+  assert.equal(f.pollRequests().at(-1).offset,inaccessible.update_id+1);
+  assert.equal(f.actions.status.ready,true);
+  await f.step([f.query(renew)]);
+  assert.equal(f.submitted.length,1);
+  // The recovery exception is limited to the pinned private owner.
+  await f.restart();
+  await f.step([f.query(renew,10,{from:{id:80,is_bot:false}})]);
+  assert.equal(f.actions.status.reason,'unexpected_bot_updates');
+  assert.equal(f.submitted.length,1);
+});
+
+test('gateway failures permit short polling, invalid API credentials and parameters fail closed',async t=>{
+  const f=fixture(t);
+  await f.step();
+  for (const status of [502,503]) {
+    f.failTransport('getUpdates',Object.assign(Error('gateway unavailable'),{status}));
+    await f.step();
+    assert.equal(f.actions.status.lastError.httpStatus,status);
+    assert.equal(f.actions.status.ready,false);
+    f.advance(f.actions.status.retryAt-f.now()+1);
+  }
+  assert.equal(f.actions.status.pollMode,'short');
+  await f.step();
+  assert.equal(f.pollRequests().at(-1).timeout,2);
+  assert.equal(f.actions.status.ready,true);
+  for (const status of [400,401,403]) {
+    const invalid=fixture(t);
+    invalid.failTransport('getUpdates',Object.assign(Error('do not leak request parameters'),{status}));
+    await invalid.step();
+    assert.equal(invalid.actions.status.ready,false);
+    assert.equal(invalid.actions.status.lastError.httpStatus,status);
+    assert.equal(invalid.actions.status.retryAt,null);
+    invalid.advance(day);
+    await invalid.step();
+    assert.equal(invalid.pollRequests().length,1);
+    assert.equal(invalid.submitted.length,0);
+  }
 });

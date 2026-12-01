@@ -16,12 +16,16 @@ const dateLabel = value => Number.isFinite(expiryTime(value))
   ? new Intl.DateTimeFormat('zh-CN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Singapore'}).format(expiryTime(value))+'（UTC+8）' : null;
 
 class TelegramError extends Error {
-  constructor(status,description,retryAfter) {
+  constructor(status,description,retryAfter,httpStatus=status,invalidResponse=false) {
     super('Telegram service unavailable');
     this.status = status;
+    this.httpStatus=httpStatus;
+    this.errorCode=invalidResponse?undefined:status;
+    this.invalidResponse=invalidResponse;
     const detail=String(description || '').toLowerCase();
     this.notModified=status===400&&detail.includes('message is not modified');
     this.editGone=status===400&&/message to edit not found|message can't be edited|message can not be edited/.test(detail);
+    this.timeoutRejected=status===400&&/\btimeout\b|\blong.poll(?:ing)?\b/.test(detail);
     this.retryAfter=Number(retryAfter)||0;
   }
 }
@@ -31,9 +35,58 @@ async function telegram(token, method, payload, signal) {
     method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify(payload),
     signal:signal ? AbortSignal.any([signal,AbortSignal.timeout(20_000)]) : AbortSignal.timeout(10_000),
   });
-  const data = await response.json();
-  if (!response.ok || !data.ok) throw new TelegramError(Number(data?.error_code) || response.status,data?.description,data?.parameters?.retry_after);
+  let data;
+  try { data=await response.json(); }
+  catch(error) {
+    // A network or request timeout can also interrupt reading the response body.
+    // Preserve that error category; otherwise a proxy returning HTML is a
+    // protocol failure, with its HTTP status retained for diagnosis.
+    if (error?.name!=='SyntaxError') throw error;
+    throw new TelegramError(response.status,'',response.headers.get('retry-after'),response.status,true);
+  }
+  if (!response.ok || data?.ok!==true) {
+    const status=Number(data?.error_code)||response.status;
+    throw new TelegramError(status,data?.description,data?.parameters?.retry_after ?? response.headers.get('retry-after'),response.status,
+      response.ok&&!Number.isSafeInteger(data?.error_code));
+  }
   return data.result;
+}
+
+// Only fixed categories, recognized error codes and numeric API statuses are
+// reported. Fetch errors can contain the full request URL (including the bot
+// token); Telegram errors and unexpected updates can contain private data.
+const timeoutCodes=new Set(['ETIMEDOUT','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT']);
+const networkCodes=new Set(['ECONNRESET','ECONNREFUSED','EPIPE','ENOTFOUND','EAI_AGAIN','ENETUNREACH','EHOSTUNREACH','UND_ERR_SOCKET']);
+const sqliteCodes=new Set(['ERR_SQLITE_ERROR','SQLITE_BUSY','SQLITE_LOCKED','SQLITE_CONSTRAINT','SQLITE_CORRUPT','SQLITE_IOERR','SQLITE_READONLY','SQLITE_FULL']);
+const sqlitePrimaryCodes={5:'SQLITE_BUSY',6:'SQLITE_LOCKED',11:'SQLITE_CORRUPT',13:'SQLITE_FULL',10:'SQLITE_IOERR',8:'SQLITE_READONLY',19:'SQLITE_CONSTRAINT'};
+const safeApiStatus=value=>Number.isSafeInteger(value)&&value>=100&&value<=599?value:undefined;
+class VerificationError extends Error {
+  constructor(method,cause) { super('Telegram verification failed',{cause});this.method=method; }
+}
+function diagnostic(stage,error,at) {
+  const method=error instanceof VerificationError?error.method:undefined;
+  const e=method?error.cause:error;
+  const code=String(e?.cause?.code || e?.code || '');
+  const sqliteCode=Number.isSafeInteger(e?.errcode)?sqlitePrimaryCodes[e.errcode&255]:undefined;
+  const status=safeApiStatus(e?.status);
+  const httpStatus=safeApiStatus(e?.httpStatus)??status;
+  const errorCode=safeApiStatus(e?.errorCode)??(!e?.invalidResponse?status:undefined);
+  const retryAfterSec=Number.isSafeInteger(e?.retryAfter)&&e.retryAfter>0?e.retryAfter:undefined;
+  let category='internal',cause;
+  if (status===429||httpStatus===429) category='rate_limit';
+  else if (status===409||httpStatus===409) category='consumer_conflict';
+  else if (e?.message==='dedicated_bot_has_webhook') category='webhook';
+  else if (e?.message==='invalid_private_destination') category='invalid_destination';
+  else if (e?.message==='unexpected_bot_updates') category='unexpected_update';
+  else if (e?.message==='invalid_update_response'||e?.invalidResponse||e?.name==='SyntaxError') category='invalid_response';
+  else if (sqliteCode||sqliteCodes.has(code)) {category='sqlite';cause=sqliteCode||code;}
+  else if (timeoutCodes.has(code)||e?.name==='TimeoutError'||e?.name==='AbortError'||status===408||status===504||e?.timeoutRejected) {
+    category='timeout';cause=timeoutCodes.has(code)?code:undefined;
+  } else if (networkCodes.has(code)||e?.name==='TypeError'&&['fetch failed','terminated'].includes(e?.message)) {
+    category='network';cause=networkCodes.has(code)?code:undefined;
+  } else if (status||httpStatus) category='telegram_http';
+  return {stage,category,at,...(method?{method}:{}),...(httpStatus?{httpStatus}:{}),...(errorCode?{errorCode}:{}),
+    ...(cause?{cause}:{}),...(retryAfterSec?{retryAfterSec}:{})};
 }
 
 // One durable selection per card's expiry cycle, shared by five-day and one-day messages.
@@ -239,11 +292,14 @@ function markupFor(row,selected,origin,at) {
 
 export function createTelegramDirectActions({root,config,currentAdmin,loadSharedSettings,purchases,watches,overview,transport=telegram,now=Date.now,autoStart=true,markupPause=sleep}) {
   const requested=config.bindings?.TELEGRAM_DIRECT_ACTIONS==='1';
-  const status={requested,ready:false,reason:requested?'waiting_for_dedicated_bot':'disabled'};
+  const status={listenerVersion:'2.0.4',requested,ready:false,reason:requested?'waiting_for_dedicated_bot':'disabled',
+    lastAttemptAt:null,lastPollAt:null,lastError:null,consecutiveFailures:0,pollMode:'long',retryAt:null,
+    reconfirming:requested&&config.bindings?.TELEGRAM_ESIM_RECOVERY_RECONFIRM==='1',reconfirmedCallbacks:0};
   // Do not open any database or consume bot updates unless explicitly opted in.
   if (!requested) return { status, sessionFor:()=>null, prepare:async()=>null, close(){} };
   const store=openActions(root);
   let session, verifiedUntil=0, closed=false, paused=false, timer, inFlight, controller, markupWork, markupRequested=false, nextMarkupAt=0;
+  let pollFailures=0,shortSuccesses=0,shortUntil=0;
   const active=new Map();
   const current=()=>{
     const user=currentAdmin();
@@ -252,10 +308,12 @@ export function createTelegramDirectActions({root,config,currentAdmin,loadShared
   const authorized=(row,available)=>available&&current()?.id===row.user_id&&available.user.id===row.user_id;
   async function verify(settings,user) {
     if (session?.botKey===settings.botKey&&session.user.id===user.id&&verifiedUntil>now()) return session;
+    const call=(method,payload)=>Promise.resolve().then(()=>transport(settings.botToken,method,payload))
+      .catch(error=>{throw new VerificationError(method,error);});
     const [bot,chat,webhook]=await Promise.all([
-      transport(settings.botToken,'getMe',{}),
-      transport(settings.botToken,'getChat',{chat_id:settings.chatId}),
-      transport(settings.botToken,'getWebhookInfo',{}),
+      call('getMe',{}),
+      call('getChat',{chat_id:settings.chatId}),
+      call('getWebhookInfo',{}),
     ]);
     if (chat?.type!=='private'||String(chat.id)!==settings.actor||!bot?.is_bot||!Number.isSafeInteger(bot.id)) throw Error('invalid_private_destination');
     if (webhook?.url) throw Error('dedicated_bot_has_webhook');
@@ -472,20 +530,24 @@ export function createTelegramDirectActions({root,config,currentAdmin,loadShared
     const promise=Promise.resolve().then(work).catch(()=>{}).finally(()=>active.delete(token));
     active.set(token,promise);
   }
-  async function callback(available,query) {
-    const match=callbackPattern.exec(query.data||'');
-    const invalid='此按钮无法操作，请在资源中心核对。';
+  function callbackBinding(available,query) {
+    const match=callbackPattern.exec(query?.data||'');
     if (!match||String(query.from?.id)!==available.actor||query.from?.is_bot||String(query.message?.chat?.id)!==available.actor||
         query.message?.chat?.type!=='private'||String(query.message?.from?.id)!==available.botId||query.message?.from?.is_bot!==true||
         !Number.isSafeInteger(query.message?.date)||query.message.date<=0) {
-      await acknowledge(available,query,invalid);
-      return;
+      return null;
     }
     const row=store.get(match[2]);
     if (!row||row.bot_key!==available.botKey||row.actor!==available.actor||row.message_id!==query.message.message_id||!authorized(row,available)) {
-      await acknowledge(available,query,invalid);
-      return;
+      return null;
     }
+    return {match,row};
+  }
+  async function callback(available,query) {
+    const binding=callbackBinding(available,query);
+    const invalid='此按钮无法操作，请在资源中心核对。';
+    if (!binding) {await acknowledge(available,query,invalid);return;}
+    const {match,row}=binding;
     const selected=store.selected(row.cycle);
     if (match[1]==='s') {
       const ui=selected?(selected.ui_state||legacyState(selected)):row.button_generation?'undone':null;
@@ -549,53 +611,132 @@ export function createTelegramDirectActions({root,config,currentAdmin,loadShared
       });
     }
   }
+  function failure(stage,error) {
+    const detail=diagnostic(stage,error,now());
+    status.ready=false;
+    status.lastError=detail;
+    status.consecutiveFailures++;
+    status.reason=detail.category==='consumer_conflict'?'telegram_update_consumer_conflict':
+      detail.category==='webhook'?'dedicated_bot_has_webhook':detail.category==='unexpected_update'?'unexpected_bot_updates':'dedicated_bot_unavailable';
+    if (['consumer_conflict','webhook','unexpected_update'].includes(detail.category)) {
+      paused=true;status.retryAt=null;return;
+    }
+    // A failed long-poll request can be a proxy/network idle timeout.
+    // Retry with a short server-side wait only when the error identifies a
+    // timeout/network failure; don't spin on malformed requests/auth errors.
+    if (stage==='get_updates'&&(['network','timeout'].includes(detail.category)||[502,503,504].includes(detail.httpStatus))) {
+      pollFailures++;
+      shortSuccesses=0;
+      if (pollFailures>=2||status.pollMode==='short') {
+        status.pollMode='short';shortUntil=now()+60_000;
+      }
+    } else {pollFailures=0;shortSuccesses=0;}
+    // Invalid token/forbidden/invalid-parameter failures need an operator or
+    // code/configuration change, not a fast retry loop.
+    if (['telegram_http','invalid_response'].includes(detail.category)&&[400,401,403].includes(detail.httpStatus)) {
+      paused=true;status.retryAt=null;return;
+    }
+    status.retryAt=now()+Math.max(15_000,(detail.retryAfterSec||0)*1000);
+  }
+  function pollSucceeded() {
+    pollFailures=0;
+    if (status.pollMode==='short'&&++shortSuccesses>=3&&now()>=shortUntil) {
+      status.pollMode='long';shortSuccesses=0;
+    }
+    status.consecutiveFailures=0;
+    status.retryAt=null;
+  }
   async function runOnce() {
-    if (closed||paused||inFlight) return;
+    if (closed||paused||inFlight||status.retryAt!==null&&status.retryAt>now()) return;
     inFlight=(async()=>{
+      let stage='load_settings';
+      status.lastAttemptAt=now();
       try {
         const user=current();
         const settings=dedicatedSettings(config,await loadSharedSettings());
         if (closed) return;
-        if (!settings||!user) { status.ready=false;status.reason='dedicated_bot_or_owner_not_configured';session=null;return; }
+        if (!settings||!user) {
+          status.ready=false;status.reason='dedicated_bot_or_owner_not_configured';session=null;status.retryAt=now()+15_000;return;
+        }
+        stage='verify';
         const available=await verify(settings,user);
         if (closed) return;
+        stage='refresh_watch_state';
         refreshWatchState(available);
+        stage='load_offset';
         controller=new AbortController();
         const offset=store.next(available.botKey,now());
         // The filter is used only for the configured dedicated bot, never the shared bot.
+        stage='get_updates';
         const updates=await transport(available.botToken,'getUpdates',{
-          timeout:10,limit:20,allowed_updates:['callback_query'],...(offset===undefined?{}:{offset}),
+          timeout:status.reconfirming?0:status.pollMode==='short'?2:10,
+          limit:20,allowed_updates:['callback_query'],...(offset===undefined?{}:{offset}),
         },controller.signal);
         if (closed) return;
+        stage='parse_updates';
         if (!Array.isArray(updates)) throw Error('invalid_update_response');
+        status.lastPollAt=now();
+        stage='save_offset';
         store.clearOffset(available.botKey);
         for (const update of updates) {
-          const message=update.message;
-          const ownerStart=message?.text==='/start'&&message.chat?.type==='private'&&String(message.chat.id)===available.actor&&
+          stage='process_update';
+          const message=update?.message||update?.edited_message;
+          const ownerMessage=message?.chat?.type==='private'&&String(message.chat.id)===available.actor&&
             String(message.from?.id)===available.actor&&!message.from?.is_bot;
-          const ownCallback=typeof update.callback_query?.data==='string'&&update.callback_query.data.startsWith(prefix);
-          if (!Number.isSafeInteger(update.update_id)||(!ownerStart&&!ownCallback)) {
+          const ownCallback=typeof update?.callback_query?.data==='string'&&update.callback_query.data.startsWith(prefix);
+          if (!Number.isSafeInteger(update?.update_id)||(!ownerMessage&&!ownCallback)) {
             // An unknown consumer's updates must remain unacknowledged; pause this listener.
-            paused=true; status.ready=false;status.reason='unexpected_bot_updates'; return;
+            throw Error('unexpected_bot_updates');
           }
-          if (ownCallback) await callback(available,update.callback_query);
+          if (ownCallback) {
+            if (status.reconfirming) {
+              // Operator chose not to execute actions that might have accumulated
+              // while polling was unavailable. Only consume known callbacks
+              // bound to this specific chat, bot, user, and persisted reminder.
+              const query=update.callback_query;
+              const binding=callbackBinding(available,query);
+              // An older reminder might have been pruned or Telegram may now
+              // describe its message as inaccessible. In this no-execute mode
+              // we can reject/consume such old clicks from the pinned private
+              // owner only; normal paid callback authorization is unchanged.
+              const ownerOldClick=callbackPattern.test(query.data)&&String(query.from?.id)===available.actor&&!query.from?.is_bot&&
+                String(query.message?.chat?.id)===available.actor&&query.message?.chat?.type==='private';
+              if (!binding&&!ownerOldClick) throw Error('unexpected_bot_updates');
+              await acknowledge(available,query,'本次操作未执行，请在服务恢复后重新点击按钮确认。');
+              status.reconfirmedCallbacks++;
+            } else await callback(available,update.callback_query);
+          }
           if (closed) return;
+          stage='save_offset';
           store.saveOffset(available.botKey,update.update_id+1,now());
         }
+        pollSucceeded();
+        if (status.reconfirming&&updates.length) {
+          status.ready=false;status.reason='reconfirming_backlog';return;
+        }
+        // The final empty short poll confirms the saved offset at Telegram.
+        // Subsequent normal polling accepts newly submitted clicks.
+        status.reconfirming=false;
         status.ready=true;status.reason='ready';
+        stage='reconcile';
         reconcile(available);
         kickMarkup(available);
       } catch(error) {
         if (closed) return;
-        status.ready=false;
-        status.reason=error?.status===409?'telegram_update_consumer_conflict':error?.message==='dedicated_bot_has_webhook'?'dedicated_bot_has_webhook':'dedicated_bot_unavailable';
-        if (error?.status===409||error?.message==='dedicated_bot_has_webhook') paused=true;
+        failure(stage,error);
       } finally { controller=null; }
     })();
     try { await inFlight; } finally { inFlight=null; }
   }
   const schedule=delay=>{
-    timer=setTimeout(async()=>{await runOnce();if (!closed&&!paused) schedule(status.ready?500:15_000);},delay);
+    timer=setTimeout(async()=>{
+      await runOnce();
+      if (!closed&&!paused) {
+        const next=status.retryAt!==null?Math.max(500,status.retryAt-now()):
+          status.reconfirming?500:status.ready?(status.pollMode==='short'?1000:500):15_000;
+        schedule(Math.min(next,2_000_000_000));
+      }
+    },delay);
     timer.unref?.();
   };
   if (autoStart) schedule(1000);
