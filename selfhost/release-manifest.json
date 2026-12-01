@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.01-commerce.18",
+  "version": "2026.12.01-commerce.19",
   "source": "YorkeAI self-host runtime",
   "includedReleases": [
     "mail-delivery",
@@ -33,7 +33,8 @@
     "manual-dedicated-telegram-expiry-reminders-v2.0.1",
     "telegram-message-state-and-watch-undo-v2.0.2",
     "administrator-top-up-reconciliation-v2.0.3",
-    "esim-telegram-polling-recovery-v2.0.4"
+    "esim-telegram-polling-recovery-v2.0.4",
+    "pending-esim-activation-filter-v2.0.5"
   ],
   "portabilityChanges": [
     "authorize-site-outlook.mjs",
@@ -81,7 +82,7 @@
     "commerce/ui/bridge.js": "bb6e5c0391f9d7cf5fb5bc664937928bd34b7120bd8db0aed1f8d838cfb000ec",
     "commerce/ui/catalog-countries.css": "ccbf5087135e1b663b96af6053f8e437cf9543dd3d3c9fb3ba231aa46b96f614",
     "commerce/ui/dashboard.css": "83175e29a6b35e7d9a708067db8c3cdb0ca9337723e84ab591465e9afd1fed84",
-    "commerce/ui/locale-data.js": "28d31195403fe4226e3ff1f46fd7b3e912a9df77bda9f8463f51f3426766bdc5",
+    "commerce/ui/locale-data.js": "f24c7992c31765264cd27797a9fa22ae2b676b543b00c0bd84700f292fc1d727",
     "commerce/ui/locale-operations.js": "56c6dd6e36d0236a171cdd4becdbe482c43253d4fd97ea4becd7bad674fbbbc2",
     "commerce/ui/locale.css": "132f9585d682d32f9cea73bc539656aecfa532afae0cfb9f75fb2326dd6980bc",
     "commerce/ui/locale.js": "d0e26d7a06a4042b760aa52880d0c0bf0fcb8499e73bed953532ccb3e48bc086",
@@ -115,7 +116,7 @@
     "dist/client/_next/static/chunks/layout-segment-context-C3MFLXyX.js": "dcd584fa6e6a9f3175f30611a953104e3e5177b6b4848dda9e33b13a93569d14",
     "dist/client/_next/static/chunks/loader-circle-t0bi-DF1.js": "8b5ff88739abd888079d8b65e30e86b8966d388635de4bb8ba733b775c7fa3d5",
     "dist/client/_next/static/chunks/mail-delivery-center-DFaQJscx.js": "a5ab013fe52d5422d635baa8ef5636d318be24f3790b1fc21f948bb344f0f789",
-    "dist/client/_next/static/chunks/page-Ci9TnZt7.js": "9b204a677c9089692a7d1de0dab88c433dfac5731dc00d816be07ed952d6e0cb",
+    "dist/client/_next/static/chunks/page-Ci9TnZt7.js": "8d7a5282e03bd1a60d571d06c0a34b80e192e66328fdaf68a3b2ad9ceb52527f",
     "dist/client/_next/static/chunks/refresh-cw-CgSh9I4j.js": "cd138e8340e8955af80f32b47a24b3b91fe38ea261daa65ff1a0a5da1d44405d",
     "dist/client/_next/static/chunks/rolldown-runtime-C60lm6uB.js": "5db5ba82eef00d1dee7e86e663098c9427d01183a88d357437daff295aec3e75",
     "dist/client/_next/static/chunks/search-BpHHK89T.js": "265a167d444b3db2fab0b2ba1a7b3d547547a6c5fdc71fae54f1ae016b3c81d6",
@@ -204,7 +205,7 @@
     "dist/server/ssr/_next/static/layout-segment-context-DpkjgvEb.js": "1621400fe5e17f387c4d38c41080771328053992ebc7c01f43b5ea78225580d6",
     "dist/server/ssr/_next/static/loader-circle-CoNHI1Wl.js": "8e9ccf31c8f6fbf004a178e9ec70d33cd2d302a269355be9b8c7c4790a916dee",
     "dist/server/ssr/_next/static/mail-delivery-center-DIbeW2T6.js": "5cfc8a5a1cbbc65d0eab801296b00f5554a8aa32d9d592090dde633195e437a8",
-    "dist/server/ssr/_next/static/page-VMOTd35u.js": "753c9ff9c9b70ff69577a6cb2b953427303b9aa65a62292a7ee83122a30353d1",
+    "dist/server/ssr/_next/static/page-VMOTd35u.js": "7543007fce80c4f6fdeaacab4d297ddd03028ba429d9d3037a3471b4c0d9bbb8",
     "dist/server/ssr/_next/static/refresh-cw-D3m0rizt.js": "39d8281a31beb4c193af86c882ec52875a23ae54b45d80ef520d991a44adaeb6",
     "dist/server/ssr/_next/static/search-DO9-hVZR.js": "5d163eb03487dd52ac252c48c1efde79c59648688e1de0a6c43a14ac7c58426b",
     "dist/server/ssr/_next/static/static.edge-IqRtACPa.js": "9aa4706e79212b5ce4072eb3d7600afd525dc33bf2f7a66f64a94ffbc9fd7149",
@@ -234,8 +235,8 @@
     "drizzle/meta/_journal.json": "83707552cb2e8464125bf6da9d6391a8f86273e98adc25ff1da77afdc6436734",
     "initialize.mjs": "32dd89b9b7439f20822c2a723bc9a9dc06371464c130d2b472d210eb22473ff9",
     "outlook-mail.mjs": "bfaa0e528b3410949e1881490c867a4fb91247715d798173d2b3b9cf335a4437",
-    "package-lock.json": "c5b7ce5b1426c2ccca2e35512658ac122435c0dd8d3076ad68ef0af18349f66b",
-    "package.json": "b3b707a142548cc4f7f45b71ded70c3ae5bd02cb1fc45a5ae98089d8c25b1a24",
+    "package-lock.json": "0a1804434565d79ade0628dd8b2d9741f5fa021b9a5274a8700172f6b54897b3",
+    "package.json": "ec24299ccf27c64890263245aa2c4c5f78e2fc25307feb7ffde73255d83d6e32",
     "private-template-archive.mjs": "eb4817f4a57b85c0202774311f180349b7035055c16e52205bc0b7838018ead3",
     "public-auth.mjs": "24739e3ab8fe1faf2c505868b9e9fe75fd217a38d4b9b50920ac670773706863",
     "registration.mjs": "2cab28245e400ea96877291d2c498bf0121d72e4f600ad3ccec7d54833a6daf3",

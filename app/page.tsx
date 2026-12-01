@@ -393,6 +393,13 @@ function daysUntil(value: string | null) {
   return Number.isFinite(days) ? days : null;
 }
 
+function esimPendingActivation(item: PurchaseHistoryItem) {
+  return item.esimStatus === "GOT_RESOURCE" &&
+    !item.activateTime && !(item.orderUsage > 0) &&
+    !["DISABLED", "DELETED", "REVOKED", "REVOKE"].includes(item.smdpStatus) &&
+    (!item.expiredTime || Date.parse(item.expiredTime) > Date.now());
+}
+
 function esimExpiresWithin(item: PurchaseHistoryItem, days: number) {
   if (["USED_EXPIRED", "UNUSED_EXPIRED", "CANCEL", "REVOKED"].includes(item.esimStatus) || ["DELETED", "REVOKED"].includes(item.smdpStatus)) return false;
   const expires = item.expiredTime ? Date.parse(item.expiredTime) : NaN;
@@ -1786,15 +1793,12 @@ function HistoryView({ overview, onArchiveUpdated, onWatchUpdated }: {
       status === "all" ||
       (status === "temporary_unavailable"
         ? item.availabilityStatus === "temporary_unavailable"
-        : status === "active"
-          ? ["GOT_RESOURCE", "IN_USE"].includes(item.esimStatus) &&
-            item.availabilityStatus !== "temporary_unavailable"
+        : status === "pending_activation"
+          ? esimPendingActivation(item)
           : status === "watching"
             ? Boolean(item.watchedAt)
           : status === "expiring5"
             ? esimExpiresWithin(item, 5)
-          : status === "expiring"
-            ? esimExpiresWithin(item, 30)
             : status === "USED_EXPIRED"
               ? ["USED_EXPIRED", "UNUSED_EXPIRED"].includes(item.esimStatus)
               : item.esimStatus === status);
@@ -2024,9 +2028,8 @@ function HistoryView({ overview, onArchiveUpdated, onWatchUpdated }: {
           options={[
             { value: "all", label: "全部状态" },
             { value: "temporary_unavailable", label: "暂时无法使用" },
-            { value: "active", label: "可用/使用中" },
+            { value: "pending_activation", label: "待激活" },
             { value: "expiring5", label: "5 天内到期" },
-            { value: "expiring", label: "30 天内到期" },
             { value: "watching", label: "观察组" },
             { value: "USED_UP", label: "流量已用尽" },
             { value: "USED_EXPIRED", label: "已过期" },

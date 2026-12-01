@@ -131,6 +131,7 @@ eSIM 流量套餐|eSIM Data Plans
 账号保护|Account Protection
 银行|Bank
 可用/使用中|Available / In Use
+待激活|Pending activation
 已设置|Set
 未设置|Not Set
 未启用|Not Enabled
