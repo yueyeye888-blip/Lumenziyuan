@@ -610,3 +610,106 @@ main[data-lumen-wallet-view] > header > :has(> input) { visibility: hidden; }
   .lumen-purchase-table td[data-label]::before { display: block; margin-bottom: 3px; content: attr(data-label); color: #506178; font-size: 12px; }
   .lumen-purchase-table :is(td:nth-child(2),td:nth-child(3),td:nth-child(5)) { white-space: normal; }
 }
+
+/* Purchase history and order details */
+.lumen-purchase-actions, .lumen-order-search { display:flex; flex-wrap:wrap; gap:9px; }
+.lumen-order-search { margin-bottom:16px; width:min(100%, 640px); flex-wrap:nowrap; }
+.lumen-order-search input, .lumen-order-switch select {
+  min-height:42px; min-width:0; border:1px solid #d6e0ef; border-radius:10px;
+  padding:9px 13px; font-size:14px; background:white; color:#172b4e;
+}
+.lumen-order-search input { flex:1; }
+.lumen-order-search input::placeholder { color:#657790; }
+.lumen-order-search input:focus, .lumen-order-switch select:focus { outline:2px solid #365c99; outline-offset:1px; }
+.lumen-purchase-link, .lumen-order-code button {
+  border:0; padding:4px 0; cursor:pointer; background:none; color:#24569e; font-size:13px;
+  font-weight:650; white-space:nowrap;
+}
+.lumen-purchase-link:hover, .lumen-order-code button:hover { color:#153b77; text-decoration:underline; }
+.lumen-purchase-account { display:grid; gap:3px; font-size:13px; overflow-wrap:anywhere; white-space:normal; }
+.lumen-purchase-account span { color:#47617e; }
+.lumen-purchase-table td { vertical-align:middle; }
+.lumen-purchase-table tbody tr:hover { background:#f9fbff; }
+.lumen-purchase-detail-action .lumen-purchase-link {
+  border:1px solid #d3e0f4; border-radius:8px; background:#f4f8ff; padding:8px 11px;
+}
+.lumen-purchase-detail-action .lumen-purchase-link:hover { background:#e7efff; text-decoration:none; }
+.lumen-purchase-table time { display:block; color:#4a607a; font-size:13px; }
+@media (min-width: 741px) {
+  .lumen-purchase-table :is(th,td) { padding:14px 12px; }
+  .lumen-purchase-table :is(th,td):first-child { width:35%; padding-left:18px; }
+  .lumen-purchase-table[data-all-users=true] :is(th,td):first-child { width:26%; }
+  .lumen-purchase-table :is(th,td):last-child { text-align:right; padding-right:17px; }
+  .lumen-purchase-table .lumen-purchase-buyer { max-width:230px; }
+  .lumen-purchase-table td:nth-child(5), .lumen-purchase-table time { white-space:normal; }
+}
+@media (min-width:741px) and (max-width:1240px) {
+  .lumen-purchase-table :is(th,td) { padding:12px 7px; font-size:12px; }
+  .lumen-purchase-table th { white-space:normal; }
+  .lumen-purchase-table time { max-width:80px; }
+  .lumen-purchase-table .lumen-purchase-buyer { max-width:140px; }
+}
+@media (max-width:740px) {
+  .lumen-purchase-table .lumen-purchase-buyer, .lumen-purchase-detail-action { grid-column:1 / -1; }
+  .lumen-purchase-detail-action button { width:100%; min-height:39px; }
+  .lumen-order-search input { font-size:16px; }
+  .lumen-order-search button { padding-inline:10px; }
+  .lumen-purchase-filters { gap:6px; }
+  .lumen-purchase-filter { min-height:38px; padding:7px 10px; font-size:13px; }
+}
+html:has(.lumen-order-dialog[open]) { overflow:hidden; }
+.lumen-order-dialog {
+  position:fixed; inset:0; margin:0 0 0 auto; width:min(580px,100vw); max-width:100%;
+  height:100dvh; max-height:100dvh; padding:0; border:0; background:white; color:#142e52;
+  box-shadow:-16px 0 54px #081f482b; overflow:auto; overscroll-behavior:contain;
+}
+.lumen-order-dialog::backdrop { background:#13294966; }
+.lumen-order-shell { min-height:100%; }
+.lumen-order-row, .lumen-order-line, .lumen-order-code {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+}
+.lumen-order-dialog header {
+  padding:16px 26px; border-bottom:1px solid #e0e7f1; background:#fff;
+  position:sticky; top:0; z-index:1;
+}
+.lumen-order-dialog header button {
+  display:grid; place-items:center; border:1px solid #e0e7f1; border-radius:11px;
+  font-size:24px; cursor:pointer; line-height:1; width:36px; height:36px; color:#506078;
+}
+.lumen-order-dialog header button:hover { color:#153b77; background:#edf3ff; }
+.lumen-order-dialog h2 { font-size:21px; font-weight:700; margin:0; }
+.lumen-order-body { padding:22px 26px 38px; font-size:14px; font-variant-numeric:tabular-nums; }
+.lumen-order-dialog h3, .lumen-order-dialog h4 { font-size:16px; font-weight:680; margin:0; overflow-wrap:anywhere; }
+.lumen-order-intro { padding:17px 19px; border-radius:14px; border:1px solid #dae6fb; background:#f4f8ff; }
+.lumen-order-intro .lumen-order-row { color:#405e87; font-size:13px; font-weight:550; }
+.lumen-order-intro h3 { font-size:20px; line-height:1.4; margin:8px 0 12px; }
+.lumen-order-intro strong { font-size:19px; color:#193c73; }
+.lumen-order-dialog dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:15px 20px; margin:15px 0 0; }
+.lumen-order-dialog dl.lumen-order-meta { margin-top:20px; }
+.lumen-order-wide { grid-column:1 / -1; }
+.lumen-order-dialog dt { font-size:12px; font-weight:550; color:#5c708c; }
+.lumen-order-dialog dd { margin:4px 0 0; line-height:1.5; overflow-wrap:anywhere; }
+.lumen-order-dialog code { font-size:13px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; white-space:normal; }
+.lumen-order-code code { min-width:0; user-select:all; }
+.lumen-order-section { margin-top:21px; padding-top:20px; border-top:1px solid #e1e8f3; }
+.lumen-order-line, .lumen-order-card {
+  background:#f6f8fc; border:1px solid #e2e9f3; border-radius:12px; margin-top:15px; padding:15px;
+}
+.lumen-order-line span { overflow-wrap:anywhere; }
+.lumen-order-line small { display:block; color:#496080; }
+.lumen-order-line strong { white-space:nowrap; }
+.lumen-order-switch { margin-top:13px; display:grid; gap:5px; font-size:13px; color:#495f7b; }
+.lumen-order-card > button { margin-top:18px; width:100%; }
+.lumen-order-install { margin-top:16px; }
+.lumen-order-install img { display:block; margin:auto; max-width:100%; border:8px solid white; border-radius:8px; }
+.lumen-order-hint, .lumen-order-install p { margin-top:14px; font-size:13px; color:#596d88; }
+@media (max-width:540px) {
+  .lumen-order-dialog header { padding:12px 16px; }
+  .lumen-order-body { padding:16px 16px 30px; }
+  .lumen-order-intro h3 { font-size:18px; }
+  .lumen-order-card, .lumen-order-intro { padding:13px; }
+  .lumen-order-dialog dl { gap:13px; }
+  .lumen-order-dialog code { font-size:12px; }
+  .lumen-order-dialog dd { font-size:13px; }
+  .lumen-order-line { flex-wrap:wrap; }
+}

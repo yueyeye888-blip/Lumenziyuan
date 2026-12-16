@@ -8,7 +8,7 @@ import { fault, amountRaw } from './wallet.mjs';
 import { trustedHeaders } from '../auth.mjs';
 import { createAddressBilling, addressPriceFor } from './address-billing.mjs';
 import { createWarehouse } from './warehouse.mjs';
-import { listPurchaseHistory } from './purchase-history.mjs';
+import { listPurchaseHistory, purchaseDetail } from './purchase-history.mjs';
 
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i;
 const types = { css: 'text/css', js: 'application/javascript', html: 'text/html' };
@@ -97,11 +97,20 @@ export function createCommerce({ wallet, db, mf, config, identities, deposits, r
           throw fault(400, '请求格式无效或内容过大。');
         }
       };
-      if (path === '/api/commerce/purchase-history' && req.method === 'GET') {
-        const result = await listPurchaseHistory({
-          db, mf, userId: user.id,
-          category: url.searchParams.get('category') || 'all',
-          cursor: url.searchParams.get('cursor'),
+      const historyRoute = /^\/api\/commerce\/(admin\/)?purchase-history(\/detail)?$/.exec(path);
+      if (historyRoute) {
+        const allUsers = Boolean(historyRoute[1]);
+        if (allUsers && !admin(user)) throw fault(403, '仅管理员可查看全部购买记录。');
+        if (req.method !== 'GET') throw fault(405, '请求方式不支持。');
+        const directory = allUsers
+          ? new Map(identities.list().map(({ id, name, email }) => [id, { name, email }]))
+          : undefined;
+        const scope = { db, mf, userId: user.id, directory };
+        const params = url.searchParams;
+        const result = historyRoute[2] ? await purchaseDetail({
+          ...scope, kind: params.get('kind'), id: params.get('id'), buyerId: params.get('buyerId'),
+        }) : await listPurchaseHistory({
+          ...scope, category: params.get('category') || 'all', cursor: params.get('cursor'), q: params.get('q') || '',
         });
         return json(res, 200, result);
       }

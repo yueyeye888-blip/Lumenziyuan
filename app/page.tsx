@@ -419,6 +419,7 @@ export default function Home() {
     | "store"
     | "favorites"
     | "purchases"
+    | "allPurchases"
     | "history"
     | "warehouse"
     | "samples"
@@ -751,8 +752,8 @@ export default function Home() {
               <NavItem
                 icon={<Clock3 size={18} />}
                 label="全部购买记录"
-                active={view === "history"}
-                onClick={() => setView("history")}
+                active={view === "allPurchases"}
+                onClick={() => { setMobileNav(false); setView("allPurchases"); }}
               />
             </>
           )}
@@ -927,7 +928,20 @@ export default function Home() {
           />
         )}
         {view === "purchases" && (
-          <PurchaseHistory onOpenEsim={() => setView("history")} />
+          <PurchaseHistory
+            key="mine"
+            esims={overview.history?.items}
+            onOpenEsim={() => setView("history")}
+            onSwitchScope={isAdmin ? () => setView("allPurchases") : undefined}
+          />
+        )}
+        {view === "allPurchases" && isAdmin && (
+          <PurchaseHistory
+            key="all"
+            allUsers
+            esims={overview.history?.items}
+            onSwitchScope={() => setView("purchases")}
+          />
         )}
         {view === "history" && (
           <div className="lumen-purchase-breadcrumb">

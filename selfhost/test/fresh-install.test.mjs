@@ -176,6 +176,16 @@ test('new server initializes and serves the complete release using only runtime 
     assert.equal(purchaseHistory.status,200,purchaseHistory.body);
     assert.deepEqual(JSON.parse(purchaseHistory.body),{records:[],nextCursor:null,unavailable:[]});
     assert.equal((await buyer(purchaseHistoryPath+'?category=invalid')).status,400);
+    const adminPurchases='/api/commerce/admin/purchase-history';
+    assert.equal((await call(port,adminPurchases)).status,401);
+    assert.equal((await buyer(adminPurchases)).status,403);
+    assert.equal((await buyer(adminPurchases+'/detail?kind=digital_order&id=other')).status,403);
+    assert.equal((await buyer(purchaseHistoryPath+'/detail?kind=digital_order&id=other')).status,404);
+    const emptyAdmin=await get(adminPurchases+'?q=admin');
+    assert.equal(emptyAdmin.status,200);
+    assert.match(emptyAdmin.headers['cache-control'],/no-store/);
+    assert.deepEqual(JSON.parse(emptyAdmin.body),{records:[],nextCursor:null,unavailable:[]});
+    assert.equal((await get(adminPurchases+'/detail?kind=esim_purchase&id=missing&buyerId=other')).status,404);
     const emptyOverview=await buyer('/api/esim/overview');
     assert.equal(emptyOverview.status,200,emptyOverview.body);
     const overview=JSON.parse(emptyOverview.body);
@@ -216,6 +226,7 @@ test('new server initializes and serves the complete release using only runtime 
     const operatorWallet=JSON.parse((await call(port,'/api/commerce/wallet',{cookie:opCookie})).body);
     assert.equal(operatorWallet.role,'admin');
     assert.equal(operatorWallet.canManageAccounts,false);
+    assert.equal((await call(port,adminPurchases,{cookie:opCookie})).status,200);
     assert.equal((await call(port,'/__host/payment-review',{cookie:opCookie})).status,200);
     assert.equal((await call(port,'/__host/accounts',{cookie:opCookie})).status,403);
     const opPost=(path,data)=>call(port,path,{method:'POST',cookie:opCookie,headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(data)});
@@ -223,6 +234,8 @@ test('new server initializes and serves the complete release using only runtime 
     assert.equal((await opPost('/api/commerce/admin/credit',{email:employeeEmail,amount:'50',note:'test',requestId:crypto.randomUUID()})).status,403);
     const employeeLogin=await call(port,'/__host/login',{method:'POST',body:new URLSearchParams({email:employeeEmail,password}).toString()});
     const empCookie=employeeLogin.headers['set-cookie'][0].split(';')[0];
+    assert.equal((await call(port,adminPurchases,{cookie:empCookie})).status,403);
+    assert.equal((await call(port,adminPurchases+'/detail',{cookie:empCookie})).status,403);
     assert.equal((await call(port,'/api/commerce/deposits',{method:'POST',cookie:empCookie,headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({network:'ETH',amount:10,requestId:crypto.randomUUID()})})).status,403);
     assert.equal(JSON.parse((await call(port,'/api/commerce/wallet',{cookie:empCookie})).body).availableRaw,0);
     const accounts=JSON.parse((await get('/api/operations/accounts')).body);
