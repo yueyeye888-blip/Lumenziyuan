@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import SupplierTemplateLibrary from "@/components/supplier-template-library";
+import PurchaseHistory from "@/components/purchase-history";
 import { MarketTableHost, useMarketTable, type MarketTableOptions } from "@/components/market-table-host";
 import { ResourceMarketDirectory, MarketCategoryHeader, useResourceMarket, matchesMarketBatch, type MarketCategoryId } from "@/components/resource-market";
 import { mailStatus } from "@/lib/mail-status.mjs";
@@ -417,6 +418,7 @@ export default function Home() {
   const [view, setView] = useState<
     | "store"
     | "favorites"
+    | "purchases"
     | "history"
     | "warehouse"
     | "samples"
@@ -686,8 +688,8 @@ export default function Home() {
           <NavItem
             icon={<PackageCheck size={18} />}
             label="我的购买"
-            active={view === "history"}
-            onClick={() => setView("history")}
+            active={view === "purchases" || view === "history"}
+            onClick={() => { setMobileNav(false); setView("purchases"); }}
           />
           <NavItem
             icon={<Archive size={18} />}
@@ -923,6 +925,16 @@ export default function Home() {
             hasMore={catalogHasMore}
             loadMore={() => setCatalogOffset((offset) => offset + 100)}
           />
+        )}
+        {view === "purchases" && (
+          <PurchaseHistory onOpenEsim={() => setView("history")} />
+        )}
+        {view === "history" && (
+          <div className="lumen-purchase-breadcrumb">
+            <button type="button" className="lumen-purchase-secondary" onClick={() => setView("purchases")}>
+              返回我的购买
+            </button>
+          </div>
         )}
         {view === "history" && (
           <HistoryView overview={overview} onArchiveUpdated={(ids, archivedAt) => {

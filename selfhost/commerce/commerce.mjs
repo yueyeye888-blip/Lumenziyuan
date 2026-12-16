@@ -8,6 +8,7 @@ import { fault, amountRaw } from './wallet.mjs';
 import { trustedHeaders } from '../auth.mjs';
 import { createAddressBilling, addressPriceFor } from './address-billing.mjs';
 import { createWarehouse } from './warehouse.mjs';
+import { listPurchaseHistory } from './purchase-history.mjs';
 
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i;
 const types = { css: 'text/css', js: 'application/javascript', html: 'text/html' };
@@ -96,6 +97,14 @@ export function createCommerce({ wallet, db, mf, config, identities, deposits, r
           throw fault(400, '请求格式无效或内容过大。');
         }
       };
+      if (path === '/api/commerce/purchase-history' && req.method === 'GET') {
+        const result = await listPurchaseHistory({
+          db, mf, userId: user.id,
+          category: url.searchParams.get('category') || 'all',
+          cursor: url.searchParams.get('cursor'),
+        });
+        return json(res, 200, result);
+      }
       if (path === '/api/commerce/wallet' && req.method === 'GET') {
         const usesSupplier = canManageAccounts(config,user);
         const supplier = usesSupplier ? await purchases.supplierBalance(user).catch(() => null) : null;

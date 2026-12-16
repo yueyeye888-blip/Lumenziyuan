@@ -170,6 +170,12 @@ test('new server initializes and serves the complete release using only runtime 
     const viewer=JSON.parse((await buyer('/api/session')).body).viewer;
     assert.equal(viewer.role,'customer');
     assert.equal(viewer.isAdmin,false);
+    const purchaseHistoryPath='/api/commerce/purchase-history';
+    assert.equal((await call(port,purchaseHistoryPath)).status,401);
+    const purchaseHistory=await buyer(purchaseHistoryPath+'?category=all');
+    assert.equal(purchaseHistory.status,200,purchaseHistory.body);
+    assert.deepEqual(JSON.parse(purchaseHistory.body),{records:[],nextCursor:null,unavailable:[]});
+    assert.equal((await buyer(purchaseHistoryPath+'?category=invalid')).status,400);
     const emptyOverview=await buyer('/api/esim/overview');
     assert.equal(emptyOverview.status,200,emptyOverview.body);
     const overview=JSON.parse(emptyOverview.body);
