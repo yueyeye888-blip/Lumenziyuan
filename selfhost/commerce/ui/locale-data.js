@@ -1534,3 +1534,5 @@ Object.assign(window.LumenLocaleData, {
   '没有找到匹配的订单。': 'No orders match your search.',
   '加载更多': 'Load more'
 });
+
+Object.assign(window.LumenLocaleData, { '按需开卡': 'On demand' });

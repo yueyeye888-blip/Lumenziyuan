@@ -2,9 +2,12 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { GgOrder } from "./estonia-mobile";
+
 const categories = {
   all: "全部记录",
   esim: "eSIM",
+  estonia: "爱沙尼亚手机号",
   digital: "数字商品",
   warehouse: "库存商品",
   address: "地址生成订单",
@@ -32,6 +35,7 @@ type PurchasePage = {
 
 const recordKinds: Record<string, string> = {
   esim_purchase: "eSIM 购买",
+  gg_line: "爱沙尼亚手机号",
   esim_renewal: "eSIM 续订",
   digital_order: "数字商品",
   warehouse_claim: "库存商品",
@@ -269,6 +273,7 @@ function ProductDetails({ info, esims }: { info: PurchaseDetail; esims?: EsimCar
   const record = info.record;
   return (
     <div>
+      {record.kind === "gg_line" && record.status === "delivered" && <GgOrder id={record.id} />}
       {record.kind === "esim_purchase" && (
         <section className="lumen-order-section">
           <h3>购买明细</h3>

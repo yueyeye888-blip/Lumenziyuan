@@ -48,7 +48,7 @@ export function useResourceMarket(reopenMarket: () => void) {
   return { category, choose };
 }
 
-type MarketAvailability = { state: "loading" | "unavailable" | "unlisted" | "sold-out" }
+type MarketAvailability = { state: "loading" | "unavailable" | "unlisted" | "on-demand" | "sold-out" }
   | { state: "available"; count: number };
 
 type StockCatalog = {
@@ -72,6 +72,14 @@ function useMarketAvailability() {
         update({ esim: result.total ? { state: "available", count: result.total } : { state: "sold-out" } });
       })
       .catch(() => update({ esim: { state: "unavailable" } }));
+    void fetch("/api/commerce/estonia/stock", init)
+      .then(async (response) => {
+        if (!response.ok) throw Error();
+        const stock = await response.json() as { available: number; connected: boolean; onDemand: boolean };
+        update({ "estonia-mobile": stock.available > 0 ? { state: "available", count: stock.available }
+          : { state: stock.onDemand ? "on-demand" : stock.connected ? "sold-out" : "unlisted" } });
+      })
+      .catch(() => update({ "estonia-mobile": { state: "unavailable" } }));
     void fetch("/api/warehouse?catalog=1", init)
       .then(async (response) => {
         if (!response.ok) throw Error();
@@ -82,9 +90,9 @@ function useMarketAvailability() {
           if (count) return { state: "available", count };
           return { state: inventory.listedCategories?.includes(id) ? "sold-out" : "unlisted" };
         };
-        update({ "estonia-mobile": available("estonia-mobile"), email: available("email") });
+        update({ email: available("email") });
       })
-      .catch(() => update({ "estonia-mobile": { state: "unavailable" }, email: { state: "unavailable" } }));
+      .catch(() => update({ email: { state: "unavailable" } }));
     return () => request.abort();
   }, []);
   return catalog;
@@ -94,6 +102,7 @@ const marketStatusCopy = {
   loading: "正在读取",
   unavailable: "暂不可用",
   unlisted: "待接入",
+  "on-demand": "按需开卡",
   "sold-out": "暂时缺货",
 };
 

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { fault } from './wallet.mjs';
 
 const pageSize = 25;
-const categories = ['all', 'esim', 'warehouse', 'template', 'address', 'digital'];
+const categories = ['all', 'esim', 'warehouse', 'template', 'address', 'digital', 'estonia'];
 const epochMs = field => `CAST(round((julianday(${field}) - 2440587.5) * 86400000) AS INTEGER)`;
 const unixMs = field => `CASE WHEN ${field} BETWEEN 1 AND 9999999999 THEN ${field} * 1000 ELSE ${field} END`;
 const amount = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -147,6 +147,15 @@ const sources = [
       status: digitalStatus.get(row.status) ?? 'unknown',
     }),
     details: row => ({ productType: row.productType, tradeNo: row.reference }),
+  },
+  {
+    category: 'estonia', kind: 'gg_line', table: 'gg_orders', local: true,
+    query: () => `SELECT id AS sortKey, user_id AS ownerId, NULL AS account, NULL AS reference,
+      amount, quantity, created_at AS createdMs, 'delivered' AS status FROM gg_orders
+      UNION ALL SELECT id,user_id,NULL,NULL,NULL,1,created_at,CASE state WHEN 'pending' THEN 'processing' ELSE 'failed' END
+      FROM gg_openings WHERE state!='delivered'`,
+    present: row => ({ name: '爱沙尼亚手机号', quantity: row.quantity, amountRaw: amount(row.amount), status: row.status }),
+    details: row => ({ orderNo: row.sortKey }),
   },
 ];
 
@@ -303,4 +312,67 @@ export async function purchaseDetail({ mf, db, userId, directory, buyerId, kind,
     updatedAt: iso(row.updatedMs),
     ...await source.details(row, store),
   };
+}
+
+// Reuse the order projections. Only a stable settlement key and receipt metadata cross
+// this boundary. Local wallet captures also cover future products without a history view.
+export async function readSales({ db, mf, since, launch, onSale }) {
+  const local = await openSources({ db, mf });
+  const result = await Promise.allSettled(sources.map(async source => {
+    const store = await local.store(source);
+    const base = await store.query(source);
+    if (!base) return;
+    const changed = base.includes(' AS updatedMs') ? ' OR updatedMs>=?' : '';
+    const rows = await store.read(`SELECT * FROM (${base}) WHERE ownerId IS NOT NULL AND createdMs>=?
+      AND (createdMs>=?${changed}) ORDER BY createdMs`, changed ? [launch,since,since] : [launch,since]);
+    for (const row of rows) {
+      const item = recordFor(source, row, local);
+      if (!item.createdAt || !item.id) continue;
+      let reference;
+      switch (source.kind) {
+        case 'esim_purchase':
+          if (!['allocating','ready'].includes(item.status)) continue;
+          reference = row.sortKey;
+          break;
+        case 'esim_renewal':
+          if (item.status !== 'succeeded') continue;
+          reference = row.sortKey;
+          break;
+        case 'digital_order':
+          if (item.status !== 'delivered' && !(item.status === 'processing' && item.amountRaw != null)) continue;
+          reference = 'tgx:' + row.localId;
+          break;
+        case 'warehouse_claim':
+          if (row.stockOrder && local.stockCharge && item.amountRaw === null) continue;
+          reference = row.stockOrder || 'claim:' + row.sortKey;
+          break;
+        case 'address_order':
+          if (['failed','cancelled','refunded'].includes(item.status)) continue;
+          if (item.amountRaw == null && !['payment_confirmed','delivered','complete'].includes(item.status)) continue;
+          reference = local.addressCharge && db.prepare(
+            'SELECT id FROM address_bills WHERE request_no=? AND user_id=?').get(row.sortKey, row.ownerId)?.id;
+          reference ||= 'request:' + row.sortKey;
+          break;
+        case 'template_download':
+          reference = db.prepare('SELECT reference FROM wallet_entries WHERE rowid=? AND user_id=?')
+            .get(Number(row.sortKey.slice(9)),row.ownerId)?.reference?.slice(6);
+          break;
+        case 'gg_line':
+          if (item.status !== 'delivered') continue;
+          reference = 'gg:' + row.sortKey;
+          break;
+        default: continue;
+      }
+      if (reference) onSale({ ...item, reference, userId: row.ownerId, email: maskedEmail(row.account) });
+    }
+  }));
+  // A debit committed just before its order is enriched must not cause two messages.
+  // Use the same user/reference pair as the corresponding order and avoid exposing
+  // internal references (including private download receipts) in the fallback.
+  for (const row of db.prepare(`SELECT rowid AS seq, user_id, reference, -delta AS amount, created_at
+    FROM wallet_entries WHERE reference LIKE 'spend:%' AND delta < 0 AND created_at >= ?`).all(since)) {
+    onSale({ userId: row.user_id, reference: row.reference.slice(6), kind: 'spend',
+      id: 'W-' + row.seq, quantity: 1, amountRaw: row.amount, createdAt: iso(row.created_at) });
+  }
+  return result.every(r => r.status === 'fulfilled');
 }

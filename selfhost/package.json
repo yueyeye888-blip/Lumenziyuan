@@ -2,7 +2,7 @@
   "name": "lumen-resource-hub-selfhost",
   "private": true,
   "type": "module",
-  "version": "29.11.7",
+  "version": "29.11.8",
   "engines": {
     "node": ">=22.13.0"
   },

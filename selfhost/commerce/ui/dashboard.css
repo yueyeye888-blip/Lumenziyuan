@@ -713,3 +713,103 @@ html:has(.lumen-order-dialog[open]) { overflow:hidden; }
   .lumen-order-dialog dd { font-size:13px; }
   .lumen-order-line { flex-wrap:wrap; }
 }
+
+/* Estonia mobile numbers */
+.gg-market {max-width:1280px; margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:0 0 44px}
+.gg {color:#152b4d;font-size:14px;line-height:1.6;min-width:0;font-variant-numeric:tabular-nums}
+.gg .gg-panel {min-width:0;background:white;border:1px solid #e0e7f0;border-radius:20px;padding:clamp(17px,2.2vw,30px);box-shadow:0 3px 12px #233e6b05}
+.gg .gg-title,.gg-tools,.gg-pager,.gg-links,.gg-chips,.gg-step,.gg-eyebrow,.gg-guide nav {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gg .gg-title {justify-content:space-between}
+.gg h2,.gg h3 {margin:0;font-weight:670;color:#142b4d;letter-spacing:-.015em}
+.gg h2 {font-size:21px}.gg h3 {font-size:16px}
+.gg p {margin:10px 0;color:#526682;line-height:1.75}
+.gg small,.gg .gg-title span {color:#586e89;font-size:13px}
+.gg small {display:block}
+.gg button,.gg select,.gg input[type=search] {border:1px solid #dbe4ef;border-radius:10px;background:white;padding:8px 14px;min-height:38px;font:inherit;color:#254269}
+.gg button {font-weight:600;cursor:pointer}
+.gg button:hover:not(:disabled) {background:#edf5ff;border-color:#bbd1fb}
+.gg button:disabled {cursor:not-allowed;opacity:.53}
+.gg button.gg-primary {background:#275dea;border-color:#275dea;color:white}
+.gg button.gg-primary:hover:not(:disabled) {background:#194dd9;border-color:#194dd9}
+.gg a,.gg button.gg-link {color:#245bd3;font-weight:600}
+.gg a:hover {text-decoration:underline}
+.gg button.gg-link {padding:5px 8px;min-height:32px;border:0;background:none}
+.gg .gg-offer {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(290px,1fr);gap:clamp(24px,4vw,64px);align-items:center;padding:clamp(22px,3vw,38px)}
+.gg-flag {width:30px;height:21px;border-radius:4px;background:linear-gradient(#2483db 33.33%,#182333 33.33% 66.67%,#fff 66.67%);box-shadow:0 0 0 1px #c8d3dd}
+.gg-eyebrow {font-size:12px;font-weight:700;letter-spacing:.13em;color:#3866aa}
+.gg-description h2 {font-size:clamp(23px,2.2vw,32px);margin:15px 0 12px;line-height:1.24;letter-spacing:-.025em}
+.gg-chips {gap:6px;margin:10px 0 16px}
+.gg-chips span,.gg-state {font-size:12px;background:#eff4fb;color:#3d5777;display:inline-block;padding:4px 10px;border-radius:8px;font-weight:600}
+.gg .gg-state.gg-listed {background:#e1f6ee;color:#11684b}
+.gg .gg-state.gg-blocked {background:#fff1d7;color:#834b0c}
+.gg .gg-state.gg-sold {background:#edf1ff;color:#3456ac}
+.gg-description .gg-links {gap:24px;margin-top:20px}
+.gg-checkout {padding:18px 22px;background:#f6f9fe;border:1px solid #e3ebf8;border-radius:16px;display:grid;gap:12px}
+.gg-checkout .gg-price {font-size:28px;letter-spacing:-.035em;line-height:1.15}
+.gg-checkout p {font-size:13px;margin:0}
+.gg-checkout .gg-buy {width:100%;min-height:47px;font-size:15px}
+.gg-step {gap:0;flex-wrap:nowrap}
+.gg-step b {min-width:36px;text-align:center}
+.gg-step button {font-size:18px;line-height:1;padding:6px;width:33px;min-height:33px}
+.gg .gg-stats {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 12px}
+.gg-stats div {background:#f4f7fb;border-radius:12px;padding:12px 17px}
+.gg-stats b {font-size:21px;font-weight:650}
+.gg .gg-tools {margin:18px 0 12px;gap:8px}
+.gg-tools input[type=search] {min-width:0;max-width:100%;flex:1 1 176px}
+.gg-tools .gg-primary {margin-left:auto}
+.gg .gg-scroll {overflow:auto;max-width:100%;margin:0 0 12px}
+.gg .gg-scroll table {width:100%;white-space:nowrap;text-align:left;border-collapse:collapse;font-size:14px}
+.gg .gg-scroll th,.gg .gg-scroll td {border-bottom:1px solid #e8edf5;text-align:left;padding:10px 12px;color:#233956}
+.gg .gg-scroll th {font-size:12px;color:#526882;background:#f5f8fc;font-weight:620}
+.gg .gg-scroll tr:hover td {background:#f9fbff}
+.gg .gg-scroll :is(th,td):last-child {text-align:right}
+.gg .gg-scroll input {height:16px;width:16px;vertical-align:middle;accent-color:#2855d9}
+.gg .gg-scroll small {font-size:11px;color:#667994}
+.gg .gg-list,.gg .gg-info {min-width:0}
+.gg .gg-pager {margin:12px 0;justify-content:flex-end;color:#526882}
+.gg .gg-info {margin:14px 0;padding:16px;border-radius:14px;border:1px solid #c6d7ef;background:#f8fbff}
+.gg .gg-profile {display:grid;grid-template-columns:180px minmax(0,1fr);gap:18px;margin-top:12px}
+.gg-profile>div:first-child {text-align:center}
+.gg-profile img {width:180px;display:block;max-width:100%;height:auto;border-radius:8px;margin:0 auto 8px;image-rendering:pixelated}
+.gg .gg-code {display:grid;grid-template-columns:minmax(80px,auto) minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 0;border-top:1px solid #e4ebf4}
+.gg .gg-code code {font:500 13px/1.55 ui-monospace,monospace;white-space:normal;overflow-wrap:anywhere;user-select:all}
+.gg .gg-guide {scroll-margin-top:90px}
+.gg-guide-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 36px;margin-top:23px}
+.gg-guide-grid h3 {font-size:14px;color:#275dbc;padding-bottom:6px}
+.gg details {border-bottom:1px solid #e7edf6}
+.gg summary {cursor:pointer;padding:12px 0;list-style:none;display:flex;justify-content:space-between;gap:14px;font-weight:550}
+.gg summary::-webkit-details-marker {display:none}
+.gg summary::after {content:"+";font-size:18px;line-height:1.3;color:#5c7498}
+.gg details[open] summary::after {content:"−"}
+.gg details p {margin:0 0 16px;font-size:14px}
+.gg-guide nav {margin-top:24px;font-size:13px;gap:12px 22px}
+.gg [role=alert] {color:#963910;background:#fff6ed;border-radius:10px;padding:12px 14px}
+@media(max-width:880px) {
+ .gg .gg-offer {grid-template-columns:minmax(0,1fr);gap:20px}
+ .gg .gg-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .gg .gg-guide-grid {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:660px) {
+ .gg .gg-profile {grid-template-columns:minmax(0,1fr)}
+ .gg .gg-info,.gg .gg-checkout {padding:12px}
+ .gg .gg-panel {padding:15px;border-radius:15px}
+ .gg .gg-code {grid-template-columns:minmax(0,1fr) auto}
+ .gg .gg-code small {grid-column:1/-1}
+ .gg .gg-scroll :is(th,td) {padding:9px 6px;font-size:12px}
+ .gg .gg-tools .gg-primary {margin-left:0}
+ .gg .gg-links {gap:12px;font-size:13px}
+ .gg .gg-title {overflow-wrap:anywhere}
+}
+
+@media(max-width:660px) {
+ .gg .gg-scroll table,.gg .gg-scroll tbody {display:block}
+ .gg .gg-scroll thead {display:none}
+ .gg .gg-scroll tr {display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;padding:12px 0;border-bottom:1px solid #e1e8f2}
+ .gg .gg-scroll tbody td {padding:4px 3px;border:none;font-size:13px}
+ .gg .gg-scroll td[data-label] {grid-column:2/-1;display:flex;justify-content:space-between;gap:8px}
+ .gg .gg-scroll td[data-label]::before {content:attr(data-label);color:#5b7089;font-size:12px}
+ .gg .gg-scroll tbody td:last-child {grid-column:2/-1;display:flex;gap:10px;justify-content:flex-end}
+ .gg .gg-list .gg-link {background:#edf3ff}
+ .gg .gg-title p {word-break:break-all}
+ .gg .gg-scroll td .gg-state {font-size:11px}
+}

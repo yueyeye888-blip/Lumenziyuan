@@ -59,6 +59,15 @@ function useMarketAvailability() {
             update({ esim: result.total ? { state: "available", count: result.total } : { state: "sold-out" } });
         })
             .catch(() => update({ esim: { state: "unavailable" } }));
+        void fetch("/api/commerce/estonia/stock", init)
+            .then(async (response) => {
+            if (!response.ok)
+                throw Error();
+            const stock = await response.json();
+            update({ "estonia-mobile": stock.available > 0 ? { state: "available", count: stock.available }
+                    : { state: stock.onDemand ? "on-demand" : stock.connected ? "sold-out" : "unlisted" } });
+        })
+            .catch(() => update({ "estonia-mobile": { state: "unavailable" } }));
         void fetch("/api/warehouse?catalog=1", init)
             .then(async (response) => {
             if (!response.ok)
@@ -70,9 +79,9 @@ function useMarketAvailability() {
                     return { state: "available", count };
                 return { state: inventory.listedCategories?.includes(id) ? "sold-out" : "unlisted" };
             };
-            update({ "estonia-mobile": available("estonia-mobile"), email: available("email") });
+            update({ email: available("email") });
         })
-            .catch(() => update({ "estonia-mobile": { state: "unavailable" }, email: { state: "unavailable" } }));
+            .catch(() => update({ email: { state: "unavailable" } }));
         return () => request.abort();
     }, []);
     return catalog;
@@ -81,6 +90,7 @@ const marketStatusCopy = {
     loading: "正在读取",
     unavailable: "暂不可用",
     unlisted: "待接入",
+    "on-demand": "按需开卡",
     "sold-out": "暂时缺货",
 };
 function ResourceMarketDirectory({ choose }) {
@@ -394,7 +404,7 @@ function bt(){const marketTableEnabled=useMarketTable();let[e,t]=(0,G.useState)(
 const showEsimMarket=e===`favorites`||(e===`store`&&market.category?.id===`esim`);
 const marketCatalog=useLumenCatalog(G,marketTableEnabled||!showEsimMarket?null:e,_e,D,l,i,V,H,se,gt);(0,G.useEffect)(()=>{if(!favoriteKey)return;let items=[];try{const stored=JSON.parse(window.localStorage.getItem(favoriteKey)||`[]`);if(Array.isArray(stored))items=stored.filter(id=>typeof id===`string`)}catch{}setFavoriteState({key:favoriteKey,items})},[favoriteKey]);(0,G.useEffect)(()=>{if(favoriteState.key)try{window.localStorage.setItem(favoriteState.key,JSON.stringify(favoriteState.items))}catch{}},[favoriteState]);let xe=id=>setFavoriteState(({key,items})=>({key,items:items.includes(id)?items.filter(item=>item!==id):[...items,id]})),Ce=e=>h(t=>t.includes(e)?t.filter(t=>t!==e):[...t,e]),we=e=>{let ids=e?[e]:[...p];if(ids.length)window.dispatchEvent(new CustomEvent(`lumen:checkout`,{detail:{ids,security:()=>t(`security`),accepted:()=>h(current=>current.filter(id=>!ids.includes(id)))}}))},Ee=()=>{E(null),w(!0)};return(0,K.jsxs)(`div`,{className:`min-h-screen bg-[#f5f7fb] text-[#172033]`,"data-workbench-role":M.viewer?.role||`pending`,children:[(0,K.jsxs)(`aside`,{className:`${k?`translate-x-0`:`-translate-x-full`} fixed inset-y-0 left-0 z-40 flex w-[244px] flex-col bg-[#172a52] text-white transition-transform lg:translate-x-0`,children:[(0,K.jsxs)(`div`,{className:`flex h-[82px] items-center justify-between border-b border-white/10 px-6`,children:[(0,K.jsxs)(`div`,{className:`flex items-center gap-3`,children:[(0,K.jsx)(`div`,{className:`grid h-9 w-9 place-items-center rounded-xl bg-white text-[#172a52]`,children:(0,K.jsx)(Be,{size:18})}),(0,K.jsxs)(`div`,{children:[(0,K.jsx)(`p`,{className:`text-[15px] font-semibold tracking-wide`,children:`Yorke AI`}),(0,K.jsx)(`p`,{className:`text-[10px] tracking-[.2em] text-blue-200`,children:`RESOURCE HUB`})]})]}),(0,K.jsx)(`button`,{className:`lg:hidden`,onClick:()=>j(!1),children:(0,K.jsx)(W,{size:20})})]}),(0,K.jsxs)(`nav`,{className:`flex-1 px-3 py-6 text-sm`,children:[(0,K.jsx)(`p`,{className:`px-3 pb-2 text-[10px] font-semibold uppercase tracking-[.18em] text-blue-200/70`,children:`资源工作台`}),(0,K.jsx)(Q,{icon:(0,K.jsx)(he,{size:18}),label:`资源市场`,active:e===`store`,onClick:()=>{j(false);market.choose(null)}}),(0,K.jsx)(Q,{icon:(0,K.jsx)(Se,{size:18}),label:`我的购买`,active:e===`purchases`||e===`history`,onClick:()=>{j(false);t(`purchases`)}}),(0,K.jsx)(Q,{icon:(0,K.jsx)(Je,{size:18}),label:`账户余额`,active:e===`quota`,onClick:()=>window.location.assign(`/__host/wallet`)}),(0,K.jsx)(Q,{icon:(0,K.jsx)(f,{size:18}),label:`库存仓库`,active:e===`warehouse`,onClick:()=>t(`warehouse`)}),(0,K.jsx)(Q,{icon:(0,K.jsx)(Ae,{size:18}),label:`全球模版库`,active:e===`templates`,onClick:()=>t(`templates`)}),(0,K.jsx)(Q,{icon:(0,K.jsx)(Ae,{size:18}),label:`地址证明生成器`,active:e===`samples`,onClick:()=>t(`samples`)}),(0,K.jsx)(Q,{icon:(0,K.jsx)(le,{size:18}),label:`我的收藏`,badge:String(l.length),active:e===`favorites`,onClick:()=>t(`favorites`)}),(0,K.jsxs)(`a`,{href:`/mail-delivery`,className:`mt-1 flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-blue-100 hover:bg-white/[.06]`,children:[(0,K.jsx)(c,{size:18}),`邮件交付记录`]}),U&&(0,K.jsxs)(K.Fragment,{children:[(0,K.jsx)(`p`,{className:`mt-7 px-3 pb-2 text-[10px] font-semibold uppercase tracking-[.18em] text-blue-200/70`,children:`管理员`}),(0,K.jsx)(Q,{icon:(0,K.jsx)(Ke,{size:18}),label:`账号与额度`,active:e===`admin`,onClick:()=>t(`admin`)}),(0,K.jsx)(Q,{icon:(0,K.jsx)(ae,{size:18}),label:`国家分组管理`,onClick:()=>{t(`store`),Ee()}}),(0,K.jsx)(Q,{icon:(0,K.jsx)(ee,{size:18}),label:`供应商同步`,active:e===`sync`,onClick:()=>t(`sync`)}),(0,K.jsx)(Q,{icon:(0,K.jsx)(a,{size:18}),label:`全部购买记录`,active:e===`allPurchases`,onClick:()=>{j(false);t(`allPurchases`)}})]})]}),U&&(0,K.jsxs)(`div`,{className:`m-3 rounded-2xl bg-white/[.07] p-4`,children:[(0,K.jsxs)(`div`,{className:`mb-3 flex items-center justify-between text-xs`,children:[(0,K.jsx)(`span`,{className:`text-blue-100`,children:`供应方式`}),(0,K.jsx)(Ie,{size:15,className:`text-[#72d6b3]`})]}),(0,K.jsx)(`p`,{className:`text-lg font-semibold`,children:`API + 库存仓库`}),(0,K.jsx)(`p`,{className:`mt-1.5 text-[11px] leading-5 text-blue-200`,children:`资源购买和已定价库存使用账户余额`})]}),null]}),k&&(0,K.jsx)(`button`,{className:`fixed inset-0 z-30 bg-black/30 lg:hidden`,onClick:()=>j(!1)}),(0,K.jsxs)(`main`,{className:`lg:pl-[244px]`,children:[(0,K.jsxs)(`header`,{className:`sticky top-0 z-20 flex h-[82px] items-center gap-4 border-b border-[#e6eaf1] bg-white/90 px-5 backdrop-blur-xl md:px-8`,children:[(0,K.jsx)(`button`,{className:`rounded-lg p-2 hover:bg-slate-100 lg:hidden`,onClick:()=>j(!0),children:(0,K.jsx)(be,{size:21})}),(0,K.jsxs)(`div`,{className:`relative max-w-[430px] flex-1`,children:[(0,K.jsx)(u,{className:`absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400`,size:17}),(0,K.jsx)(`input`,{value:i,onChange:event=>{s(event.target.value);if(e===`store`&&market.category?.id!==`esim`&&event.target.value.trim())market.choose(`esim`)},placeholder:`搜索 eSIM 国家、套餐或运营商…`,className:`h-11 w-full rounded-xl border border-[#e2e7ef] bg-[#f8fafc] pl-10 pr-4 text-sm outline-none transition focus:border-[#87a3d9] focus:bg-white focus:ring-4 focus:ring-blue-50`})]}),(0,K.jsxs)(`div`,{className:`ml-auto flex items-center gap-2 md:gap-4`,children:[(0,K.jsxs)(`button`,{className:`relative grid h-10 w-10 place-items-center rounded-xl border border-[#e6eaf1] text-slate-500`,children:[(0,K.jsx)(m,{size:18}),(0,K.jsx)(`span`,{className:`absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[#f2784b] ring-2 ring-white`})]}),(0,K.jsx)(`div`,{className:`hidden h-8 w-px bg-slate-200 sm:block`}),(0,K.jsxs)(`div`,{className:`relative`,children:[(0,K.jsxs)(`button`,{onClick:()=>fe(e=>!e),className:`flex items-center gap-2 rounded-xl p-1.5 hover:bg-slate-50`,children:[(0,K.jsx)(`span`,{className:`grid h-9 w-9 place-items-center rounded-xl bg-[#eaf0ff] text-sm font-semibold text-[#31559b]`,children:M.viewer?.displayName?.slice(0,1).toUpperCase()||`U`}),(0,K.jsxs)(`span`,{className:`hidden text-left md:block`,children:[(0,K.jsx)(`span`,{className:`block max-w-36 truncate text-sm font-medium`,children:M.viewer?.displayName||`正在识别账号`}),(0,K.jsx)(`span`,{className:`block text-[11px] text-slate-500`,children:U?`资源管理员 · 全部权限`:isCustomer?`用户账号 · 仅本人资源`:`合伙人账号 · 仅本人资源`})]}),(0,K.jsx)(b,{className:`${ue?`rotate-180`:``} hidden text-slate-400 transition md:block`,size:15})]}),ue&&(0,K.jsxs)(`div`,{className:`absolute right-0 top-12 z-40 w-64 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl`,children:[(0,K.jsxs)(`div`,{className:`border-b border-slate-100 px-3 py-3`,children:[(0,K.jsx)(`p`,{className:`truncate text-sm font-semibold`,children:M.viewer?.displayName}),(0,K.jsx)(`p`,{className:`mt-1 truncate text-[11px] text-slate-400`,children:M.viewer?.email})]}),(0,K.jsxs)(`button`,{onClick:()=>{t(`history`),fe(!1)},className:`mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-600 hover:bg-slate-50`,children:[(0,K.jsx)(A,{size:16}),`我的资源`]}),null,U&&(0,K.jsxs)(`button`,{onClick:()=>{t(`admin`),fe(!1)},className:`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-slate-600 hover:bg-slate-50`,children:[(0,K.jsx)(Pe,{size:16}),`管理员控制台`]}),(0,K.jsxs)(`a`,{href:`/signout-with-chatgpt?return_to=%2F`,target:`_top`,className:`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[#bd5947] hover:bg-[#fff4f1]`,children:[(0,K.jsx)(ve,{size:16}),`退出登录`]})]})]})]})]}),e===`store`&&!market.category&&(0,K.jsx)(ResourceMarketDirectory,{choose:market.choose}),
 e===`store`&&market.category&&(0,K.jsx)(MarketCategoryHeader,{label:market.category.label,onBack:()=>market.choose(null)}),
-e===`store`&&market.category&&market.category.id!==`esim`&&M.viewer&&(0,K.jsx)(Rt,{marketCategory:market.category.id},market.category.id),
+e===`store`&&market.category&&market.category.id!==`esim`&&M.viewer&&(market.category.id===`estonia-mobile`?(0,K.jsx)(LumenEstonia.EstoniaMarket,{}):(0,K.jsx)(Rt,{marketCategory:market.category.id},market.category.id)),
 showEsimMarket&&(0,K.jsx)(xt,{hideHeading:e===`store`,activeGroup:n,setActiveGroup:r,visibleProducts:marketCatalog.items,favorites:l,toggleFavorite:xe,selected:p,toggleSelected:Ce,openPurchase:we,connected:marketCatalog.connected,syncing:marketCatalog.syncing,catalogTotal:marketCatalog.total,stale:marketCatalog.stale,historyTotal:M.history?.total||0,groups:D,onNewGroup:Ee,onEditGroup:e=>{E(e),w(!0)},favoriteOnly:e===`favorites`,showFavorites:()=>t(`favorites`),minDataGb:V,setMinDataGb:ie,maxDuration:H,setMaxDuration:oe,maxPrice:se,setMaxPrice:ce,isAdmin:U,isCustomer,hasMore:marketCatalog.hasMore,loadMore:marketCatalog.loadMore,marketOptions:marketTableEnabled?{scope:e===`favorites`?`favorites`:_e.id,scopeLabel:e===`favorites`?`收藏的套餐`:_e.name,ids:e===`favorites`?l:_e.id===`all`?null:_e.productIds,query:i,favoriteIds:l,toggleFavorite:xe,resetQuery:()=>s(``)}:void 0}),e===`purchases`&&(0,K.jsx)(LumenPurchaseHistory,{esims:M.history?.items,onOpenEsim:()=>t(`history`),onSwitchScope:U?()=>t(`allPurchases`):void 0},`mine`),e===`allPurchases`&&U&&(0,K.jsx)(LumenPurchaseHistory,{allUsers:true,esims:M.history?.items,onSwitchScope:()=>t(`purchases`)},`all`),e===`history`&&(0,K.jsx)(`div`,{className:`lumen-purchase-breadcrumb`,children:(0,K.jsx)(`button`,{type:`button`,className:`lumen-purchase-secondary`,onClick:()=>t(`purchases`),children:`返回我的购买`})}),e===`history`&&(0,K.jsx)(Tt,{overview:M,onArchiveUpdated:(ids, archivedAt)=>{
   const updated = new Set(ids);
   N(current => current.history ? {
@@ -410,12 +420,292 @@ showEsimMarket&&(0,K.jsx)(xt,{hideHeading:e===`store`,activeGroup:n,setActiveGro
     ...current,history:{...current.history,items:current.history.items.map(item=>updated.has(item.esimTranNo)?{...item,watchedAt}:item)}
   }:current);
 }}),e===`warehouse`&&M.viewer&&(0,K.jsx)(Rt,{}),e===`samples`&&(0,K.jsx)(dt,{selectionMode:!0,initialTemplateId:pe,onChooseTemplate:me},`address-generator`),e===`templates`&&(0,K.jsx)(dt,{onChooseTemplate:e=>{me(e),t(`samples`)}},`global-library`),e===`admin`&&U&&(0,K.jsx)(At,{overview:M}),e===`quota`&&(0,K.jsx)(Et,{overview:M}),e===`sync`&&U&&(0,K.jsx)(Dt,{overview:M}),null]}),!marketTableEnabled&&p.length>0&&showEsimMarket&&(0,K.jsxs)(`div`,{className:`fixed bottom-5 left-1/2 z-30 flex w-[calc(100%-32px)] max-w-[620px] -translate-x-1/2 items-center gap-4 rounded-2xl bg-[#172a52] px-5 py-4 text-white shadow-2xl lg:left-[calc(50%+122px)]`,children:[(0,K.jsx)(`div`,{className:`grid h-9 w-9 place-items-center rounded-xl bg-white/10`,children:(0,K.jsx)(Re,{size:17})}),(0,K.jsxs)(`div`,{className:`min-w-0 flex-1`,children:[(0,K.jsxs)(`p`,{className:`text-sm font-medium`,children:[`已选择 `,p.length,` 个套餐`]}),(0,K.jsx)(`p`,{className:`mt-0.5 text-[11px] text-blue-200`,children:`结算时核对套餐售价`})]}),(0,K.jsx)(`button`,{onClick:()=>h([]),className:`text-xs text-blue-200 hover:text-white`,children:`清空`}),(0,K.jsx)(`button`,{onClick:()=>we(),className:`rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-[#172a52]`,children:`合并购买`})]}),C&&(0,K.jsx)(Bt,{group:T,close:()=>w(!1),save:async e=>{if(!(await fetch(`/api/groups`,{method:`POST`,headers:{"content-type":`application/json`},body:JSON.stringify({id:e.id.startsWith(`group-`)?void 0:e.id,name:e.name,accent:e.accent,products:e.products})})).ok)throw Error(`分组保存失败`);await ge(),r(e.name),w(!1)}})]})}function xt(e){let{hideHeading,marketOptions,activeGroup:t,setActiveGroup:n,visibleProducts:r,favorites:i,toggleFavorite:a,selected:o,toggleSelected:s,openPurchase:c,connected:l,syncing:u,catalogTotal:d,groups:f,onNewGroup:p,onEditGroup:m,favoriteOnly:h,showFavorites:g,minDataGb:_,setMinDataGb:v,maxDuration:y,setMaxDuration:b,maxPrice:x,setMaxPrice:S,isAdmin:C,isCustomer,hasMore:w,loadMore:T,stale:catalogStale}=e,E=_!==`0`||y!==`0`||x!==`0`;return(0,K.jsxs)(`div`,{className:`mx-auto max-w-[1480px] px-5 py-6 md:px-8 md:py-8`,children:[(!hideHeading||C||i.length>0)&&(0,K.jsxs)(`section`,{className:`mb-6 flex flex-col justify-between gap-4 md:flex-row md:items-end`,children:[(0,K.jsxs)(`div`,{children:[!marketOptions&&(0,K.jsx)(`p`,{className:`mb-2 text-xs font-semibold uppercase tracking-[.16em] text-[#6582bd]`,children:h?`我的收藏`:`资源商城`}),!hideHeading&&(0,K.jsx)(`h1`,{className:`text-2xl font-semibold tracking-tight md:text-[30px]`,children:h?`常用套餐`:`资源市场`}),!marketOptions&&(0,K.jsx)(`p`,{className:`mt-2 text-sm text-slate-500`,children:C?`按当前账号显示结算价，付款时 1 U 抵 1 美元。`:isCustomer?`按国家和套餐条件查找，使用账户余额购买。`:`按分组查找套餐，使用账户余额购买。`})]}),(0,K.jsxs)(`div`,{className:`flex gap-2`,children:[C&&(0,K.jsxs)(`button`,{onClick:p,className:`inline-flex h-10 items-center gap-2 rounded-xl bg-[#1d3b72] px-4 text-xs font-medium text-white`,children:[(0,K.jsx)(ie,{size:15}),`新建业务分组`]}),(0,K.jsxs)(`button`,{onClick:g,className:`${h?`border-[#d8755d] bg-[#fff2ee] text-[#c65c45]`:`border-slate-200 bg-white text-slate-600`} inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-xs font-medium`,children:[(0,K.jsx)(le,{size:15,fill:h?`currentColor`:`none`}),`收藏 `,i.length]})]})]}),!marketOptions&&C&&(0,K.jsxs)(`section`,{className:`mb-5 grid gap-3 sm:grid-cols-2`,children:[(0,K.jsx)($,{icon:(0,K.jsx)(ee,{size:18}),iconClass:`bg-[#edf2ff] text-[#4266b2]`,label:`供应商匹配总数`,value:u?`同步中`:`${d} 个`,note:`页面每次加载 100 个，可继续加载全部`}),(0,K.jsx)($,{icon:(0,K.jsx)(ae,{size:18}),iconClass:`bg-[#e9f7f1] text-[#208267]`,label:`手动业务分组`,value:`${Math.max(0,f.length-1)} 个`,note:`分组商品由管理员逐项添加`})]}),(!marketOptions||(!h&&f.length>1))&&(0,K.jsx)(`section`,{className:`mb-4 rounded-2xl border border-[#e3e8f0] bg-white p-3.5`,children:(0,K.jsxs)(`div`,{className:`flex flex-wrap items-center gap-2`,children:[(0,K.jsx)(`button`,{onClick:()=>n(`全部资源`),className:`${t===`全部资源`?`bg-[#1d3b72] text-white`:`bg-[#f3f6fa] text-slate-600`} h-9 rounded-xl px-4 text-xs font-medium`,children:`全部资源`}),f.filter(e=>e.id!==`all`).map(e=>(0,K.jsxs)(`div`,{className:`${t===e.name?`border-[#5879b2] bg-[#eef3fb]`:`border-transparent bg-[#f6f8fb]`} flex h-9 items-center rounded-xl border`,children:[(0,K.jsxs)(`button`,{onClick:()=>n(e.name),className:`flex h-full items-center gap-2 px-4 text-xs font-medium text-slate-700`,children:[(0,K.jsx)(`span`,{children:e.name}),(0,K.jsx)(`span`,{className:`text-[10px] text-slate-400`,children:e.productIds.length})]}),C&&(0,K.jsx)(`button`,{onClick:()=>m(e),className:`mr-1 grid h-7 w-7 place-items-center rounded-lg text-slate-400 hover:bg-white hover:text-[#315c9f]`,title:`编辑分组商品`,children:(0,K.jsx)(we,{size:13})})]},e.id)),f.length===1&&(0,K.jsx)(`span`,{className:`px-2 text-xs text-slate-400`,children:C?`尚未建立业务分组，可点击右上角创建`:`管理员尚未配置业务分组`})]})}),marketOptions?(0,K.jsx)(MarketTableHost,marketOptions):(0,K.jsxs)(K.Fragment,{children:[(0,K.jsxs)(`section`,{className:`mb-5 flex flex-col gap-3 rounded-2xl border border-[#e3e8f0] bg-white p-4 lg:flex-row lg:items-end`,children:[(0,K.jsxs)(`div`,{className:`flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold text-slate-600`,children:[(0,K.jsx)(se,{size:14}),`快速筛选`,E&&(0,K.jsx)(`span`,{className:`rounded-full bg-[#eaf1fd] px-2 py-0.5 text-[10px] text-[#4267ae]`,children:`已启用`})]}),(0,K.jsxs)(`div`,{className:`grid flex-[3] gap-3 sm:grid-cols-3`,children:[(0,K.jsx)(Ct,{value:_,onChange:v,label:`最低流量`,options:[{value:`0`,label:`不限流量`},{value:`1`,label:`至少 1GB`},{value:`5`,label:`至少 5GB`},{value:`10`,label:`至少 10GB`},{value:`20`,label:`至少 20GB`}]}),(0,K.jsx)(Ct,{value:y,onChange:b,label:`最长有效期`,options:[{value:`0`,label:`不限有效期`},{value:`7`,label:`7 天以内`},{value:`15`,label:`15 天以内`},{value:`30`,label:`30 天以内`},{value:`90`,label:`90 天以内`}]}),(0,K.jsx)(Ct,{value:x,onChange:S,label:`最高价格`,options:[{value:`0`,label:`不限价格`},{value:`5`,label:`$5 以下`},{value:`10`,label:`$10 以下`},{value:`20`,label:`$20 以下`},{value:`50`,label:`$50 以下`}]})]})]}),(0,K.jsxs)(`div`,{className:`mb-4 flex items-center justify-between`,children:[(0,K.jsxs)(`div`,{children:[(0,K.jsx)(`h2`,{className:`text-base font-semibold`,children:h?`收藏的套餐`:t}),(0,K.jsxs)(`p`,{className:`mt-1 text-xs text-slate-500`,children:[`已显示 `,r.length,` / `,d,` 个结果`]})]}),(0,K.jsxs)(`div`,{className:`flex items-center gap-2 text-xs text-slate-500`,children:[(0,K.jsx)(`span`,{className:`${l?`bg-[#39aa80]`:`bg-[#e7a94d]`} h-2 w-2 rounded-full`}),u?`正在读取`:l?(catalogStale?`目录更新中`:`实时目录`):`同步暂不可用`]})]}),r.length?(0,K.jsx)(`div`,{className:`grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4`,children:r.map(e=>(0,K.jsx)(St,{product:e,favorite:i.includes(e.id),selected:o.includes(e.id),toggleFavorite:()=>a(e.id),toggleSelected:()=>s(e.id),buy:()=>c(e.id)},e.id))}):(0,K.jsx)(`div`,{className:`rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center text-sm text-slate-500`,children:u?`正在加载供应商资源…`:h?`还没有收藏任何套餐`:`当前分组没有符合条件的资源`}),w&&!h&&(0,K.jsx)(`div`,{className:`mt-6 text-center`,children:(0,K.jsx)(`button`,{disabled:u,onClick:T,className:`h-11 rounded-xl border border-[#cad7ea] bg-white px-7 text-sm font-medium text-[#315c9f] shadow-sm disabled:opacity-50`,children:u?`正在加载`:`继续加载（还剩 ${Math.max(0,d-r.length)} 个）`})})]})]})}function St({product:e,favorite:t,selected:n,toggleFavorite:i,toggleSelected:a,buy:o}){return(0,K.jsxs)(`article`,{className:`${n?`border-[#6385bd] ring-2 ring-[#dce6f6]`:`border-[#e5e9f0]`} flex min-h-[250px] flex-col rounded-2xl border bg-white p-4 shadow-[0_3px_14px_rgba(28,48,82,.035)]`,children:[(0,K.jsxs)(`div`,{className:`flex items-start justify-between gap-3`,children:[(0,K.jsxs)(`div`,{className:`flex min-w-0 items-center gap-3`,children:[(0,K.jsx)(`span`,{className:`grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-xs font-bold ${e.tone}`,children:e.flag}),(0,K.jsxs)(`div`,{className:`min-w-0`,children:[(0,K.jsx)(`p`,{className:`text-[10px] font-semibold uppercase tracking-wider text-slate-400`,children:e.country}),(0,K.jsx)(`h3`,{className:`mt-1 line-clamp-2 text-sm font-semibold leading-5`,children:e.name})]})]}),(0,K.jsx)(`button`,{onClick:i,className:`${t?`bg-[#fff0ec] text-[#e36b50]`:`bg-slate-50 text-slate-400`} grid h-8 w-8 shrink-0 place-items-center rounded-lg`,"aria-label":`收藏套餐`,children:(0,K.jsx)(le,{size:14,fill:t?`currentColor`:`none`})})]}),(0,K.jsxs)(`div`,{className:`mt-4 flex flex-wrap gap-1.5 text-[10px] text-slate-500`,children:[(0,K.jsx)(`span`,{className:`rounded-md bg-[#f3f6fa] px-2 py-1`,children:e.data}),(0,K.jsx)(`span`,{className:`rounded-md bg-[#f3f6fa] px-2 py-1`,children:e.validity}),e.operators?.slice(0,2).map(e=>(0,K.jsx)(`span`,{className:`rounded-md bg-[#eef4ff] px-2 py-1 text-[#4267ae]`,children:e.name},`${e.name}-${e.networkType}`))]}),(0,K.jsx)(`p`,{className:`mt-3 line-clamp-2 text-[11px] leading-5 text-slate-500`,children:e.description}),(0,K.jsxs)(`div`,{className:`mt-auto flex items-center justify-between border-t border-slate-100 pt-3`,children:[(0,K.jsxs)(`label`,{className:`flex cursor-pointer items-center gap-2 text-[10px] text-slate-400`,children:[(0,K.jsx)(`input`,{type:`checkbox`,checked:n,onChange:a,className:`h-3.5 w-3.5 accent-[#315c9f] disabled:opacity-40`}),`加入合并购买`]}),(0,K.jsxs)(`div`,{className:`flex items-center gap-3`,children:[(0,K.jsx)(`span`,{className:`text-sm font-semibold text-[#294d88]`,children:q(e.price,e.currency)}),(0,K.jsx)(`button`,{onClick:o,className:`rounded-lg bg-[#1d3b72] px-3 py-2 text-[11px] font-semibold text-white`,children:`购买`})]})]})]})}function Ct({value:e,onChange:t,label:n,options:r}){return(0,K.jsxs)(`label`,{children:[(0,K.jsx)(`span`,{className:`mb-1.5 block text-[10px] uppercase tracking-wider text-slate-400`,children:n}),(0,K.jsx)(`select`,{value:e,onChange:e=>t(e.target.value),className:`h-10 w-full rounded-xl border border-slate-200 bg-[#f8fafc] px-3 text-xs outline-none focus:border-[#87a3d9]`,children:r.map(e=>(0,K.jsx)(`option`,{value:e.value,children:e.label},e.value))})]})}function wt({items:e,onManage:t}){let[n,r]=(0,G.useState)(``),i=e.find(e=>e.esimTranNo===n);return(0,K.jsxs)(`div`,{className:`mb-4 flex flex-col gap-3 rounded-2xl border border-[#eadfd7] bg-[#fffaf6] p-4 sm:flex-row sm:items-end`,children:[(0,K.jsxs)(`label`,{className:`min-w-0 flex-1`,children:[(0,K.jsx)(`span`,{className:`mb-1.5 block text-[10px] uppercase tracking-wider text-[#9d7157]`,children:`异常状态归类`}),(0,K.jsxs)(`select`,{value:n,onChange:e=>r(e.target.value),className:`h-10 w-full rounded-xl border border-[#eadfd7] bg-white px-3 text-xs outline-none`,children:[(0,K.jsx)(`option`,{value:``,children:`选择要标记或恢复的 eSIM / 手机号码`}),e.slice(0,200).map(e=>(0,K.jsxs)(`option`,{value:e.esimTranNo,children:[e.availabilityStatus===`temporary_unavailable`?`[暂不可用] `:``,e.packageName,` · `,e.msisdn||yt(e.iccid),` ·`,` `,e.esimTranNo]},e.esimTranNo))]})]}),(0,K.jsx)(`button`,{disabled:!i,onClick:()=>i&&t(i),className:`h-10 shrink-0 rounded-xl bg-[#7d4d3b] px-4 text-xs font-medium text-white disabled:cursor-not-allowed disabled:opacity-40`,children:i?.availabilityStatus===`temporary_unavailable`?`恢复为可用`:`标记暂时无法使用`})]})}
+const LumenEstonia = (() => {
+  const {jsx:_jsx,jsxs:_jsxs,Fragment:_Fragment}=K;
+  const {useEffect,useState,useRef}=G;
+
+
+const url = "/api/commerce/estonia/";
+const money = (raw) => String(Number((raw / 10000).toFixed(4))) + " U";
+const euro = (amount) => amount == null ? "—" : "€" + Number(amount);
+const clock = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Singapore", dateStyle: "short", timeStyle: "short" });
+const stamp = (date) => date ? clock.format(new Date(date)) : "—";
+function useCopy() {
+    const [zh, setZh] = useState(false);
+    useEffect(() => {
+        const update = () => setZh(document.documentElement.lang.startsWith("zh"));
+        update();
+        window.addEventListener("lumen:locale-change", update);
+        return () => window.removeEventListener("lumen:locale-change", update);
+    }, []);
+    return (cn, en) => zh ? cn : en;
+}
+async function read(path, data) {
+    const res = await fetch(url + path, {
+        cache: "no-store", signal: AbortSignal.timeout(60_000),
+        ...(data && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data) }),
+    });
+    if (!res.ok)
+        throw Error((await res.json().catch(() => null))?.error || "Unavailable");
+    return res;
+}
+async function api(path, data) {
+    return (await read(path, data)).json();
+}
+function errorText(e, t) {
+    const messages = {
+        "Insufficient balance": "余额不足，请先充值。", "Price changed": "价格有变化，请重新确认。",
+        "Provider declined": "供应商未受理，已释放预留余额。", "No standard number": "暂时没有可开的普通号码。",
+        "Stock changed": "库存有变化，请刷新后重新确认。", "Export busy": "正在处理其他导出，请稍后重试。",
+        "Pending activation": "已有订单正在确认，请在我的购买中查看。",
+        "Please retry shortly": "开卡请求较多，请稍后重试。", "Sales unavailable": "当前暂停售卖。",
+    };
+    const code = e instanceof Error ? e.message : "";
+    return messages[code] ? t(messages[code], code) :
+        t("暂时无法完成，请刷新记录核对订单后再试。", "Unable to complete. Refresh your orders before retrying.");
+}
+function Guide({ t }) {
+    const sections = [
+        [t("购买前", "Before you buy"), [
+                [t("这张卡能做什么？", "What does this line include?"),
+                    t("这是爱沙尼亚 +372 预付费手机号，支持的通话、短信和数据服务取决于所在地。无固定月费，用量从卡内欧元话费扣除。与纯流量 eSIM 的安装、漫游和有效期规则不同。", "A prepaid Estonian mobile number. Voice, texts and data depend on the destination. Usage draws from the line’s EUR credit with no monthly fee. Data-only eSIMs have separate rules.")],
+                [t("如何确认设备和地区可用？", "Will it work on my device?"),
+                    t("先确认手机支持 eSIM、无运营商锁，再查看下方覆盖地图和资费。出行前按目的地确认通话、短信、数据分别是否可用。使用实体转接卡前也要确认管理应用兼容。", "Check eSIM support and carrier lock, then check each service in your destination on the coverage and rates pages. For a physical adapter, check the card and its management app too.")],
+                [t("账户余额和卡内话费怎么区分？", "Which balance am I using?"),
+                    t("本站 U 余额用于购买。每个号码的欧元余额用于通信，卡与卡之间独立。开卡费和话费分开计算，普通号码本身免选号费也需要开卡成本。需要充话费时请提供订单号联系本站支持。", "Your U balance pays for orders. Each line has separate EUR credit for service. A standard number can still have setup and airtime costs. Contact site support with your order ID for airtime.")],
+            ]],
+        [t("安装与换机", "Installation & transfer"), [
+                [t("如何扫码安装？", "How do I install it?"),
+                    t("连接稳定的 Wi-Fi。在「我的购买 → 爱沙尼亚手机号」查看详情，用另一块屏幕显示二维码。iPhone 打开「设置 → 蜂窝网络 → 添加 eSIM」，安卓在 SIM 卡管理中添加 eSIM。无法扫码时，可在手动输入页面使用下方的 SM-DP+ 和激活码。安装后启用线路。", "Connect to Wi-Fi. Open My Purchases → Estonia mobile number on another screen. On iPhone use Settings → Cellular → Add eSIM. On Android use the SIM manager. Scan the QR or enter the SM-DP+ and activation code from Details, then switch on the line.")],
+                [t("换机前一定要做什么？", "How do I move to a new phone?"),
+                    t("旧机保持联网，先确认能发送删除通知。用系统 eSIM 设置或原 LPA 管理应用移除，切勿使用 STK / SIM 工具包删除。确认释放后等约 10 分钟，再在新设备扫码。如果不确定，请先联系支持，避免锁卡。", "Keep the old device online. Use native eSIM settings or the original LPA app to remove the profile and confirm deletion was reported. Avoid STK / SIM Toolkit deletion. Wait about 10 minutes before scanning on the new device. Ask support first if unsure.")],
+                [t("显示二维码已使用或 MatchingID refused？", "QR already used or MatchingID refused?"),
+                    t("检查旧手机或转接卡是否仍绑定。如旧设备已丢失或释放失败，请联系支持核对是否要付费补码。换码后旧二维码失效。重新导出 Excel 不会重置安装次数。", "Check the old device or adapter for a bound profile. A lost device or failed release may require a paid replacement through support. Replacement invalidates the previous QR. Exporting again cannot reset it.")],
+            ]],
+        [t("网络与短信", "Network & messaging"), [
+                [t("无信号或无法上网？", "No signal or data?"),
+                    t("检查当地覆盖和话费，打开线路和数据漫游，选择这张卡上网。切换飞行模式或重启后，手动选择当地合作网络并等几分钟。有信号但没数据时，APN 试用 send.ee 或 internet，用户名和密码留空，以该线路说明为准。", "Check coverage and airtime. Enable the line and data roaming, then select it for data. Toggle airplane mode or restart. Try manual network selection and wait a few minutes. If connected without data, try APN send.ee or internet with blank credentials unless instructed otherwise.")],
+                [t("在中国可以改用中国移动吗？", "Can I use China Mobile in China?"),
+                    t("部分 39989 线路可由管理员在上游管理页开启额外网络，切换至 Global Plus 40971。切换前不能有生效中的流量包，双向切换都会使已购流量包失效。先向支持确认线路资格、套餐损失和最新单价。", "Eligible 39989 lines can switch to Global Plus 40971 through provider management. Switching requires no active data package and invalidates purchased packages in either direction. Ask support to confirm eligibility, package impact and current rates first.")],
+                [t("新卡暂时不能收发短信？", "When will SMS work?"),
+                    t("从首次连接移动网络算起，短信常需约 24 小时开通，可能要两个工作日。先测试普通短信。超过 24 小时仍无服务可联系支持。第三方决定是否发送验证码，不能保证任何平台的验证码送达。", "SMS typically needs 24 hours from the first network connection and can take two working days. Test ordinary messages first. Contact support if still unavailable after 24 hours. Verification messages depend on the sending platform.")],
+                [t("为什么有未主动发送的短信费用？", "Unexpected SMS charges?"),
+                    t("有些手机会为系统服务自动发送激活短信，按外发短信计费。安装前可关闭相关系统功能，或联系管理员核对能否禁用外发短信。禁用后部分系统功能可能无法激活。", "Some devices send chargeable service activation texts automatically. Disable those features before installation or ask support about restricting outgoing SMS. This can prevent service activation.")],
+            ]],
+        [t("保号与售后", "Validity & support"), [
+                [t("怎样避免号码被回收？", "How do I retain my number?"),
+                    t("定期查看号码详情中的有效期。符合条件的通话、短信、数据使用或充值会重新计算 365 天活跃期。长期无有效活动可能被回收，请在到期前使用并确认有效期已更新。", "Check validity in line details. Qualifying calls, texts, data use or an airtime top-up restart the 365-day activity period. Use the line before expiry and check that validity advances to avoid losing it.")],
+                [t("现货和按需开卡有什么区别？", "What happens after payment?"),
+                    t("有现货时按数量直接分配。现货售完后一次新开一个普通号码，含 1 欧元话费。开卡期间暂时预留余额，明确失败会释放。结果未确认时请勿重复购买。可在「我的购买」查看进度和安装信息。", "Stock is delivered immediately. After sellout, one new standard number with €1 airtime can be ordered at a time. Funds are held until confirmation and released on rejection. Check My Purchases before trying again.")],
+                [t("遇到问题如何处理？", "What should I send support?"),
+                    t("联系本站支持并提供订单号、号码尾号、设备、所在地区和网络、发生时间及已遮挡敏感资料的截图。换机请说明旧卡移除方式。不要发送完整二维码、激活码、PIN 或 PUK。", "Give site support the order ID, last digits, device, country, network, time and a redacted screenshot. Include how you removed the old profile. Never share the QR, activation code, PIN or PUK.")],
+                [t("什么情况下可以申请退款？", "Can I request a refund?"),
+                    t("未交付、错发、重复扣款或在承诺覆盖区域无法使用时，请尽早联系本站核查。上游按下载、安装、使用和故障情况审核。已使用、设备不兼容或仅收不到第三方验证码可能无法退款。不要自行删卡。", "Report missing or incorrect orders, duplicate charges or coverage issues promptly. Review depends on download, activation, usage and fault history. Usage, device incompatibility or missed third-party codes may limit refunds. Keep the profile while support investigates.")],
+            ]],
+    ];
+    const links = [["/rates/world-map", t("覆盖地图", "Coverage")], ["/rates/ee/global", t("实时资费", "Rates")],
+        ["/support/faq", t("官方常见问题", "Provider FAQ")], ["/support/support-policy", t("支持政策", "Support policy")],
+        ["/support/refund-policy", t("退款规则", "Refund policy")]];
+    return _jsxs("section", { className: "gg-panel gg-guide", id: "gg-guide", children: [_jsxs("div", { className: "gg-title", children: [_jsx("h2", { children: t("使用指南与常见问题", "Setup & FAQs") }), _jsx("span", { children: "eSIM.GG" })] }), _jsx("div", { className: "gg-guide-grid", children: sections.map(([title, questions]) => _jsxs("div", { children: [_jsx("h3", { children: title }), questions.map(([q, a]) => _jsxs("details", { children: [_jsx("summary", { children: q }), _jsx("p", { children: a })] }, q))] }, title)) }), _jsx("nav", { children: links.map(([path, name]) => _jsxs("a", { href: "https://esim.gg" + path, target: "_blank", rel: "noopener noreferrer", children: [name, " \u2197"] }, path)) })] });
+}
+function Code({ label, value, t }) {
+    const [copied, setCopied] = useState(false);
+    return _jsxs("div", { className: "gg-code", children: [_jsx("small", { children: label }), _jsx("code", { children: value || "—" }), value && _jsx("button", { className: "gg-link", type: "button", onClick: async () => {
+                    try {
+                        await navigator.clipboard.writeText(value);
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 1500);
+                    }
+                    catch {
+                        setCopied(false);
+                    }
+                }, children: copied ? t("已复制", "Copied") : t("复制", "Copy") })] });
+}
+function LineInfo({ id, t, close }) {
+    const [data, setData] = useState();
+    const [error, setError] = useState(false);
+    useEffect(() => {
+        let active = true;
+        api("detail", { id }).then(d => { if (active)
+            setData(d); }).catch(() => { if (active)
+            setError(true); });
+        return () => { active = false; };
+    }, [id]);
+    const line = data?.line;
+    const [, server, code] = line?.lpa.split("$") || [];
+    return _jsxs("section", { className: "gg-info", children: [_jsxs("div", { className: "gg-title", children: [_jsx("h3", { children: line ? "+" + line.number : t("号码详情", "Line details") }), _jsx("button", { type: "button", onClick: close, children: t("收起", "Hide") })] }), !line ? _jsx("p", { role: "status", children: error ? t("读取失败，请重试。", "Unable to load. Please retry.") : t("读取中…", "Loading…") }) :
+                _jsxs("div", { className: "gg-profile", children: [_jsx("div", { children: data?.qr ? _jsxs(_Fragment, { children: [_jsx("img", { width: "195", height: "195", alt: t("安装二维码", "Installation QR"), src: data.qr }), _jsx("a", { download: "eSIM-" + line.number.slice(-4) + ".png", href: data.qr, children: t("保存二维码", "Download QR") })] }) : t("缺少安装码", "QR unavailable") }), _jsxs("div", { children: [_jsxs("p", { children: [data.live ? t("已同步", "Live") : t("上次同步数据", "Saved details"), " \u00B7 ", euro(line.balance), " \u00B7 ", t("有效期至", "Valid until"), " ", stamp(line.validUntil), " (UTC+8)"] }), _jsx(Code, { label: "ICCID", value: line.iccid, t: t }), _jsx(Code, { label: "SM-DP+", value: server, t: t }), _jsx(Code, { label: t("激活码", "Activation code"), value: code, t: t }), _jsxs("details", { children: [_jsx("summary", { children: t("完整安装串及 PIN / PUK", "Full LPA, PIN & PUK") }), ["lpa", "pin", "puk", "pin2", "puk2"].map(k => _jsx(Code, { label: k.toUpperCase(), value: line[k], t: t }, k))] }), _jsxs("p", { children: [t("上次使用", "Last use"), " ", stamp(line.lastUsage), " (UTC+8)"] }), _jsx("div", { className: "gg-chips", children: Object.entries(line.services).map(([name, value]) => value &&
+                                        _jsxs("span", { children: [name.toUpperCase(), " \u00B7 ", value === "on" ? t("开", "On") : t("关", "Off")] }, name)) }), _jsx("small", { children: t("仅供本人安装。换机请先查看指南，切勿通过 STK 删除。", "Keep these codes private. Check the transfer guide before changing devices and avoid STK deletion.") })] })] })] });
+}
+function LineTable({ items, t, manager = false, reload, compact = false }) {
+    const [query, setQuery] = useState("");
+    const [state, setState] = useState("");
+    const [page, setPage] = useState(0);
+    const [chosen, setChosen] = useState([]);
+    const [detail, setDetail] = useState(compact && items.length === 1 ? items[0].id : "");
+    const [working, setWorking] = useState(false);
+    const [error, setError] = useState("");
+    const box = useRef(null);
+    const states = { listed: t("可售", "For sale"), sold: t("已售", "Sold"), private: t("未上架", "Private"), blocked: t("待核查", "Review") };
+    const inventory = !!items[0]?.state;
+    const matched = items.filter(i => (!state || state === i.state) && [i.number, i.iccid, i.order].some(v => v?.toLowerCase().includes(query.trim().replace(/^\+/, "").toLowerCase())));
+    const size = 12;
+    const current = Math.min(page, Math.max(0, Math.ceil(matched.length / size) - 1));
+    const rows = matched.slice(current * size, (current + 1) * size);
+    const ids = chosen.filter(id => items.some(row => id === row.id));
+    const selected = items.filter(i => ids.includes(i.id));
+    const all = !!rows.length && rows.every(item => ids.includes(item.id));
+    async function download(lines) {
+        setWorking(true);
+        setError("");
+        try {
+            const response = await read("export", { ids: lines });
+            const anchor = document.createElement("a");
+            anchor.href = URL.createObjectURL(await response.blob());
+            anchor.download = "Estonia-eSIM-" + lines.length + ".xlsx";
+            anchor.click();
+            setTimeout(() => URL.revokeObjectURL(anchor.href), 30000);
+        }
+        catch (e) {
+            setError(errorText(e, t));
+        }
+        finally {
+            setWorking(false);
+        }
+    }
+    async function change(listed) {
+        if (!window.confirm(listed ? t(`确认这 ${ids.length} 条线路可安装并按 10 U 标准价上架？`, `Confirm ${ids.length} lines are installable and list at 10 U each?`) :
+            t(`将选中的 ${ids.length} 条下架？`, `Unlist ${ids.length} lines?`)))
+            return;
+        setWorking(true);
+        setError("");
+        try {
+            await api("list", { ids, listed });
+            setChosen([]);
+            reload?.();
+        }
+        catch (e) {
+            setError(errorText(e, t));
+        }
+        finally {
+            setWorking(false);
+        }
+    }
+    return _jsxs("div", { className: "gg-list", children: [_jsxs("div", { className: "gg-tools", children: [(!compact || items.length > 1) && _jsx("input", { type: "search", placeholder: t("搜索号码、ICCID 或订单", "Number, ICCID or order"), value: query, onChange: e => { setPage(0); setQuery(e.target.value); setChosen([]); } }), inventory && _jsxs("select", { "aria-label": t("库存状态", "Stock status"), value: state, onChange: e => { setPage(0); setState(e.target.value); setChosen([]); }, children: [_jsx("option", { value: "", children: t("全部状态", "All statuses") }), Object.entries(states).map(([k, v]) => _jsx("option", { value: k, children: v }, k))] }), matched.length > 1 && matched.length <= 250 && _jsxs("button", { type: "button", onClick: () => setChosen(ids.length === matched.length ? [] : matched.map(r => r.id)), children: [ids.length === matched.length ? t("清空", "Clear") : t("全选结果", "Select all"), " \u00B7 ", matched.length] }), manager && ids.length > 0 && _jsxs(_Fragment, { children: [_jsx("button", { type: "button", disabled: working || selected.some(i => i.state !== "private"), onClick: () => void change(true), children: t("上架", "List") }), _jsx("button", { type: "button", disabled: working || selected.some(i => i.state !== "listed"), onClick: () => void change(false), children: t("下架", "Unlist") })] }), _jsxs("button", { type: "button", className: "gg-primary", disabled: working || !ids.length || ids.length > 250, onClick: () => void download(ids), children: [t("批量导出", "Export selected"), " \u00B7 ", ids.length] })] }), error && _jsx("p", { role: "alert", children: error }), _jsx("div", { ref: box, children: detail && _jsx(LineInfo, { id: detail, t: t, close: () => setDetail("") }, detail) }), rows.length === 0 ? _jsx("p", { children: t("没有匹配的号码。", "No matching lines.") }) :
+                _jsx("div", { className: "gg-scroll", children: _jsxs("table", { children: [_jsx("thead", { children: _jsxs("tr", { children: [_jsx("th", { children: _jsx("input", { type: "checkbox", "aria-label": t("本页全选", "Select page"), checked: all, onChange: () => setChosen(all ? ids.filter(id => !rows.some(r => r.id === id)) : [...new Set([...ids, ...rows.map(r => r.id)])]) }) }), _jsx("th", { children: t("手机号", "Number") }), inventory && _jsx("th", { children: t("库存", "Stock") }), _jsx("th", { children: t("话费", "Airtime") }), !compact && _jsxs("th", { children: [t("有效期", "Valid until"), " (UTC+8)"] }), _jsx("th", { children: t("操作", "Actions") })] }) }), _jsx("tbody", { children: rows.map(row => _jsxs("tr", { children: [_jsx("td", { children: _jsx("input", { type: "checkbox", checked: ids.includes(row.id), "aria-label": "+" + row.number, onChange: () => setChosen(ids.includes(row.id) ? ids.filter(id => id !== row.id) : [...ids, row.id]) }) }), _jsxs("td", { children: [_jsxs("strong", { children: ["+", row.number] }), _jsxs("small", { children: ["ICCID \u00B7 ", row.iccid.slice(-6)] })] }), row.state && _jsx("td", { children: _jsx("span", { className: "gg-state gg-" + row.state, children: states[row.state] }) }), _jsx("td", { "data-label": t("话费", "Airtime"), children: euro(row.balance) }), !compact && _jsx("td", { "data-label": t("有效期 (UTC+8)", "Valid until (UTC+8)"), children: stamp(row.validUntil) }), _jsxs("td", { children: [_jsx("button", { className: "gg-link", type: "button", onClick: () => { setDetail(row.id); box.current?.scrollIntoView({ block: "center" }); }, children: t("详情", "Details") }), _jsx("button", { className: "gg-link", type: "button", disabled: working, onClick: () => void download([row.id]), children: "Excel" })] })] }, row.id)) })] }) }), matched.length > size && _jsxs("div", { className: "gg-pager", children: [_jsxs("button", { type: "button", disabled: !current, onClick: () => setPage(current - 1), children: ["\u2039 ", t("上一页", "Previous")] }), current + 1, " / ", Math.ceil(matched.length / size), _jsxs("button", { type: "button", disabled: (current + 1) * size >= matched.length, onClick: () => setPage(current + 1), children: [t("下一页", "Next"), " \u203A"] })] }), _jsx("small", { children: t("Excel 内含二维码和安装密钥，请妥善保管。", "Excel files contain private installation codes. Store them securely.") })] });
+}
+function GgOrder({ id }) {
+    const t = useCopy();
+    const [items, setItems] = useState();
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        let active = true;
+        api("order", { id }).then(r => { if (active)
+            setItems(r.items); }).catch(() => { if (active)
+            setFailed(true); });
+        return () => { active = false; };
+    }, [id]);
+    return _jsxs("section", { className: "lumen-order-section gg", "data-lumen-no-translate": "", children: [_jsx("h3", { children: t("安装详情", "Installation details") }), items ? _jsx(LineTable, { items: items, t: t, compact: true }) : _jsx("p", { children: failed ? t("读取失败", "Could not load") : t("读取中…", "Loading…") }), _jsxs("a", { href: "/?market=estonia-mobile#gg-guide", children: [t("安装与常见问题", "Installation & FAQs"), " \u2197"] })] });
+}
+function EstoniaMarket() {
+    const t = useCopy();
+    const [market, setMarket] = useState();
+    const [inventory, setInventory] = useState();
+    const [quantity, setQuantity] = useState(1);
+    const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const [notice, setNotice] = useState(null);
+    const [last, setLast] = useState();
+    const [reload, setReload] = useState(0);
+    const [inventoryOpen, setInventoryOpen] = useState(false);
+    const [inventoryFail, setInventoryFail] = useState(false);
+    const submitting = useRef(false);
+    const req = useRef(null);
+    useEffect(() => {
+        let active = true;
+        api("market").then(m => {
+            if (!active)
+                return;
+            setFailed(false);
+            setMarket(m);
+            setQuantity(n => Math.max(1, Math.min(n, m.available || 1)));
+            if (location.hash === "#gg-guide")
+                document.getElementById("gg-guide")?.scrollIntoView();
+        }).catch(() => { if (active)
+            setFailed(true); });
+        return () => { active = false; };
+    }, [reload]);
+    useEffect(() => {
+        if (!inventoryOpen)
+            return;
+        let active = true;
+        setInventoryFail(false);
+        api("inventory", { refresh: reload > 0 }).then(r => { if (active)
+            setInventory(r); })
+            .catch(() => { if (active)
+            setInventoryFail(true); });
+        return () => { active = false; };
+    }, [inventoryOpen, reload]);
+    useEffect(() => {
+        if (!market?.pending)
+            return;
+        const timer = setInterval(() => setReload(n => n + 1), 15_000);
+        return () => clearInterval(timer);
+    }, [market?.pending]);
+    const total = (market?.unitRaw || 0) * quantity;
+    const newLine = !!market?.onDemand;
+    const max = Math.max(1, Math.min(market?.available || 1, 25));
+    const refresh = () => setReload(n => n + 1);
+    async function buy() {
+        if (!market || submitting.current || !quantity || quantity > max)
+            return;
+        const fulfilment = newLine ? "new" : "stock";
+        if (!window.confirm(t(`确认从余额支付 ${money(total)} 购买 ${quantity} 张 +372 号码卡？${newLine ? "将新开一张含 €1 话费的号码卡。" : ""}`, `Pay ${money(total)} from your balance for ${quantity} × +372 eSIM?${newLine ? " This provisions a new number with €1 airtime." : ""}`)))
+            return;
+        submitting.current = true;
+        setBusy(true);
+        setNotice("");
+        setLast(undefined);
+        if (!req.current || req.current.quantity !== quantity || req.current.quotedRaw !== total || req.current.fulfilment !== fulfilment) {
+            req.current = { requestId: crypto.randomUUID(), quantity, quotedRaw: total, fulfilment };
+        }
+        try {
+            const result = await api("buy", req.current);
+            req.current = null;
+            if (!result.pending)
+                setLast(result);
+            setQuantity(1);
+            window.dispatchEvent(new Event("pageshow"));
+        }
+        catch (e) {
+            if (e instanceof Error && e.message === "Provider declined")
+                req.current = null;
+            setNotice(e);
+        }
+        finally {
+            submitting.current = false;
+            setBusy(false);
+            refresh();
+        }
+    }
+    return _jsxs("div", { className: "gg gg-market", "data-lumen-no-translate": "", children: [_jsxs("section", { className: "gg-panel gg-offer", children: [_jsxs("div", { className: "gg-description", children: [_jsxs("div", { className: "gg-eyebrow", children: [_jsx("span", { className: "gg-flag", "aria-hidden": "true" }), " ESTONIA \u00B7 +372"] }), _jsx("h2", { children: t("爱沙尼亚预付费号码", "Estonia prepaid eSIM") }), _jsxs("div", { className: "gg-chips", children: [_jsx("span", { children: t("移动号码", "Mobile number") }), _jsx("span", { children: t("无月租", "No monthly fee") }), _jsx("span", { children: t("按量计费", "Pay as you go") })] }), _jsx("p", { children: t("首次联网后，短信开通可能需要两个工作日。购买前请确认设备支持 eSIM 并核对当地覆盖。第三方验证码不保证送达。", "SMS can take two working days after first connection. Check device compatibility and local coverage. Third-party verification texts are not guaranteed.") }), _jsxs("div", { className: "gg-links", children: [_jsxs("a", { href: "#gg-guide", children: [t("安装与常见问题", "Setup & FAQs"), " \u2193"] }), _jsxs("a", { href: "https://esim.gg/rates/ee/global", target: "_blank", rel: "noopener noreferrer", children: [t("覆盖及资费", "Coverage & rates"), " \u2197"] })] })] }), _jsx("div", { className: "gg-checkout", children: failed ? _jsxs("p", { role: "alert", children: [t("未能获取最新库存。", "Couldn't refresh availability."), " ", _jsx("button", { onClick: refresh, children: t("刷新", "Refresh") })] }) :
+                            !market ? _jsx("p", { children: t("正在核对库存…", "Checking stock…") }) : _jsxs(_Fragment, { children: [_jsxs("div", { className: "gg-title", children: [_jsx("strong", { className: "gg-price", children: money(market.unitRaw) }), _jsx("span", { className: "gg-state gg-listed", children: market.available ? t(`现货 ${market.available} 张`, `${market.available} in stock`) : newLine ? t("现货 0 · 按需开卡", "0 stocked · On demand") : t("暂时缺货", "Sold out") })] }), _jsx("p", { children: newLine ? t("新开普通号码，含 €1 话费。每次开通一张。", "One new standard number per order, with €1 airtime.") :
+                                            t("从已确认的库存中分配，卡内话费以详情为准。", "Allocated from verified stock. Airtime varies by line.") }), _jsxs("div", { className: "gg-title", children: [_jsx("span", { children: t("数量", "Quantity") }), _jsxs("div", { className: "gg-step", children: [_jsx("button", { type: "button", "aria-label": t("减少", "Decrease"), disabled: busy || quantity <= 1, onClick: () => setQuantity(quantity - 1), children: "\u2212" }), _jsx("b", { children: quantity }), _jsx("button", { type: "button", "aria-label": t("增加", "Increase"), disabled: busy || quantity >= max, onClick: () => setQuantity(quantity + 1), children: "+" })] })] }), _jsxs("div", { className: "gg-title", children: [_jsx("span", { children: t("可用余额", "Available balance") }), _jsx("b", { children: money(market.balanceRaw) })] }), total > market.balanceRaw && _jsx("a", { href: "/?section=wallet&action=recharge", children: t("余额不足，前往充值", "Insufficient balance · Top up") }), _jsx("button", { className: "gg-primary gg-buy", disabled: busy || !market.enabled || (!market.available && !newLine) || !!market.pending || total > market.balanceRaw, type: "button", onClick: () => void buy(), children: busy ? t("正在核对订单…", "Confirming…") : market.pending ? t("开卡确认中", "Activation pending") : t("确认购买", "Buy now") + " · " + money(total) })] }) })] }), !!notice && _jsx("p", { role: "alert", children: errorText(notice, t) }), market?.pending && _jsxs("section", { className: "gg-panel", role: "status", children: [market.pending, " \u00B7 ", t("余额已预留，正在核对开卡结果，请勿重复下单。", "Funds reserved. Checking activation. Please do not reorder.")] }), last && _jsxs("section", { className: "gg-panel", children: [_jsx("h2", { children: t("购买成功", "Purchase complete") }), _jsxs("div", { className: "gg-title", children: [_jsx("p", { children: last.id }), _jsx("button", { type: "button", onClick: () => setLast(undefined), children: t("查看全部号码", "All my numbers") })] }), _jsx(LineTable, { items: last.items, t: t, compact: true })] }), market?.isAdmin && _jsxs("section", { className: "gg-panel", children: [_jsxs("div", { className: "gg-title", children: [_jsx("h2", { children: t("号码仓库", "Line inventory") }), _jsxs("div", { className: "gg-links", children: [inventoryOpen && _jsx("button", { type: "button", onClick: refresh, children: t("同步线路", "Sync lines") }), _jsx("button", { type: "button", "aria-expanded": inventoryOpen, onClick: () => setInventoryOpen(!inventoryOpen), children: inventoryOpen ? t("收起", "Hide") : t("管理库存", "Manage inventory") })] })] }), inventoryOpen && (inventoryFail ? _jsx("p", { role: "alert", children: t("同步失败，请稍后重试。", "Sync failed. Try again.") }) : inventory ? _jsxs(_Fragment, { children: [_jsxs("div", { className: "gg-stats", children: [_jsxs("div", { children: [_jsx("small", { children: t("上游号码", "Provider lines") }), _jsx("b", { children: inventory.items.length })] }), _jsxs("div", { children: [_jsx("small", { children: t("可售现货", "In stock") }), _jsx("b", { children: inventory.listed })] }), _jsxs("div", { children: [_jsx("small", { children: t("已售", "Sold") }), _jsx("b", { children: inventory.items.filter(i => i.state === "sold").length })] }), _jsxs("div", { children: [_jsx("small", { children: t("上游钱包", "Provider wallet") }), _jsx("b", { children: euro(inventory.balance) })] })] }), _jsxs("small", { children: [t("同步时间", "Last sync"), " ", stamp(inventory.at), " (UTC+8) \u00B7 ", t("仅上架已确认可安装的卡。", "Only list installable profiles.")] }), inventory.pending.map(row => _jsxs("p", { role: "status", children: [t("开卡待核对", "Activation pending"), " \u00B7 ", row.id, " \u00B7 ", stamp(row.at)] }, row.id)), _jsx(LineTable, { items: inventory.items, t: t, manager: market.manager && market.enabled, reload: refresh })] }) : _jsx("p", { children: t("同步中…", "Syncing…") }))] }), !!market?.mine.length && !last && _jsxs("section", { className: "gg-panel", children: [_jsx("h2", { children: t("我的号码", "My numbers") }), _jsx(LineTable, { items: market.mine, t: t })] }), _jsx(Guide, { t: t })] });
+}
+
+  return { EstoniaMarket, GgOrder };
+})();
 const LumenPurchaseHistory = (() => {
-  const { jsx: _jsx, jsxs: _jsxs } = K;
-  const { useEffect, useRef, useState } = G;
+  const {jsx:_jsx,jsxs:_jsxs,Fragment:_Fragment}=K;
+  const {useEffect,useState,useRef}=G;
+  const { GgOrder } = LumenEstonia;
+
+
+
 const categories = {
     all: "全部记录",
     esim: "eSIM",
+    estonia: "爱沙尼亚手机号",
     digital: "数字商品",
     warehouse: "库存商品",
     address: "地址生成订单",
@@ -423,6 +713,7 @@ const categories = {
 };
 const recordKinds = {
     esim_purchase: "eSIM 购买",
+    gg_line: "爱沙尼亚手机号",
     esim_renewal: "eSIM 续订",
     digital_order: "数字商品",
     warehouse_claim: "库存商品",
@@ -545,7 +836,7 @@ function OrderCards({ info, esims }) {
 }
 function ProductDetails({ info, esims }) {
     const record = info.record;
-    return (_jsxs("div", { children: [record.kind === "esim_purchase" && (_jsxs("section", { className: "lumen-order-section", children: [_jsx("h3", { children: "\u8D2D\u4E70\u660E\u7EC6" }), _jsx("dl", { children: _jsx(Field, { label: "\u4F9B\u5E94\u5546\u8BA2\u5355\u53F7", wide: true, children: info.orderNo && _jsx(CopyValue, { value: info.orderNo }) }) }), info.lines?.map((line, index) => (_jsxs("div", { className: "lumen-order-line", children: [_jsxs("span", { "data-lumen-no-translate": "", children: [line.name, " ", _jsx("small", { children: line.packageCode })] }), _jsxs("strong", { children: [formatPrice(line.unitRaw), " \u00D7 ", line.count] })] }, index)))] })), record.kind === "esim_renewal" && (_jsxs("section", { className: "lumen-order-section", children: [_jsx("h3", { children: "\u672C\u6B21\u7EED\u8BA2\u56DE\u6267" }), _jsxs("dl", { children: [_jsx(Field, { label: "\u539F\u5957\u9910", children: info.cardLabel }), _jsx(Field, { label: "ICCID", children: info.maskedIccid }), _jsx(Field, { label: "\u7EED\u8BA2\u6279\u6B21\u53F7", wide: true, children: _jsx("code", { children: info.batchId || "—" }) }), _jsx(Field, { label: "\u7EED\u8BA2\u56DE\u6267\u53F7", wide: true, children: info.receipt && _jsx(CopyValue, { value: info.receipt }) }), _jsx(Field, { label: "\u672C\u6B21\u7EED\u8BA2\u540E\u5230\u671F\u65F6\u95F4", children: formatTime(info.expiresAt) }), _jsx(Field, { label: "\u672C\u6B21\u7EED\u8BA2\u540E\u603B\u6D41\u91CF", children: size(info.totalVolume) }), info.totalDuration != null && _jsx(Field, { label: "\u603B\u6709\u6548\u671F\uFF08\u5929\uFF09", children: info.totalDuration })] })] })), record.category === "esim" && _jsx(OrderCards, { info: info, esims: esims }), record.kind === "digital_order" && (_jsxs("section", { className: "lumen-order-section", children: [_jsx("h3", { children: "\u6570\u5B57\u5546\u54C1\u4EA4\u4ED8" }), _jsxs("dl", { children: [_jsx(Field, { label: "\u5546\u54C1\u5206\u7C7B", children: info.productType }), _jsx(Field, { label: "\u4EA4\u4ED8\u72B6\u6001", children: _jsx(Status, { value: record.status }) }), record.amountRaw != null && record.quantity > 0 && record.amountRaw % record.quantity === 0 && (_jsx(Field, { label: "\u6210\u4EA4\u5355\u4EF7", wide: true, children: formatPrice(record.amountRaw / record.quantity) })), _jsx(Field, { label: "\u4F9B\u5E94\u5546\u4EA4\u6613\u53F7", wide: true, children: info.tradeNo && _jsx(CopyValue, { value: info.tradeNo }) })] })] })), record.kind === "warehouse_claim" && (_jsxs("section", { className: "lumen-order-section", children: [_jsx("h3", { children: "\u8BA4\u9886\u4E0E\u90AE\u4EF6\u4EA4\u4ED8" }), _jsxs("dl", { children: [_jsx(Field, { label: "\u5E93\u5B58\u6279\u6B21", wide: true, children: info.batchId }), _jsx(Field, { label: "\u56FD\u5BB6\u6216\u5730\u533A", children: info.country }), _jsx(Field, { label: "\u63A5\u6536\u90AE\u7BB1", children: info.recipient }), _jsx(Field, { label: "\u90AE\u4EF6\u5DF2\u53D1\u9001", children: info.delivered }), _jsx(Field, { label: "\u90AE\u4EF6\u53D1\u9001\u5931\u8D25", children: info.failed })] })] })), record.kind === "address_order" && (_jsxs("section", { className: "lumen-order-section", children: [_jsx("h3", { children: "\u4EA4\u4ED8\u4FE1\u606F" }), _jsxs("dl", { children: [_jsx(Field, { label: "\u6A21\u7248\u7F16\u53F7", children: info.itemId }), _jsx(Field, { label: "\u63A5\u6536\u90AE\u7BB1", children: info.recipient })] })] })), record.kind === "template_download" && (_jsxs("section", { className: "lumen-order-section", children: [_jsx("h3", { children: "\u4E0B\u8F7D\u4FE1\u606F" }), _jsxs("dl", { children: [_jsx(Field, { label: "\u6A21\u7248\u7F16\u53F7", children: info.itemId }), _jsxs(Field, { label: "\u5DF2\u4E0B\u8F7D / \u6587\u4EF6\u5927\u5C0F", children: [size(info.downloaded), " / ", size(info.bytes)] })] })] }))] }));
+    return (_jsxs("div", { children: [record.kind === "gg_line" && record.status === "delivered" && _jsx(GgOrder, { id: record.id }), record.kind === "esim_purchase" && (_jsxs("section", { className: "lumen-order-section", children: [_jsx("h3", { children: "\u8D2D\u4E70\u660E\u7EC6" }), _jsx("dl", { children: _jsx(Field, { label: "\u4F9B\u5E94\u5546\u8BA2\u5355\u53F7", wide: true, children: info.orderNo && _jsx(CopyValue, { value: info.orderNo }) }) }), info.lines?.map((line, index) => (_jsxs("div", { className: "lumen-order-line", children: [_jsxs("span", { "data-lumen-no-translate": "", children: [line.name, " ", _jsx("small", { children: line.packageCode })] }), _jsxs("strong", { children: [formatPrice(line.unitRaw), " \u00D7 ", line.count] })] }, index)))] })), record.kind === "esim_renewal" && (_jsxs("section", { className: "lumen-order-section", children: [_jsx("h3", { children: "\u672C\u6B21\u7EED\u8BA2\u56DE\u6267" }), _jsxs("dl", { children: [_jsx(Field, { label: "\u539F\u5957\u9910", children: info.cardLabel }), _jsx(Field, { label: "ICCID", children: info.maskedIccid }), _jsx(Field, { label: "\u7EED\u8BA2\u6279\u6B21\u53F7", wide: true, children: _jsx("code", { children: info.batchId || "—" }) }), _jsx(Field, { label: "\u7EED\u8BA2\u56DE\u6267\u53F7", wide: true, children: info.receipt && _jsx(CopyValue, { value: info.receipt }) }), _jsx(Field, { label: "\u672C\u6B21\u7EED\u8BA2\u540E\u5230\u671F\u65F6\u95F4", children: formatTime(info.expiresAt) }), _jsx(Field, { label: "\u672C\u6B21\u7EED\u8BA2\u540E\u603B\u6D41\u91CF", children: size(info.totalVolume) }), info.totalDuration != null && _jsx(Field, { label: "\u603B\u6709\u6548\u671F\uFF08\u5929\uFF09", children: info.totalDuration })] })] })), record.category === "esim" && _jsx(OrderCards, { info: info, esims: esims }), record.kind === "digital_order" && (_jsxs("section", { className: "lumen-order-section", children: [_jsx("h3", { children: "\u6570\u5B57\u5546\u54C1\u4EA4\u4ED8" }), _jsxs("dl", { children: [_jsx(Field, { label: "\u5546\u54C1\u5206\u7C7B", children: info.productType }), _jsx(Field, { label: "\u4EA4\u4ED8\u72B6\u6001", children: _jsx(Status, { value: record.status }) }), record.amountRaw != null && record.quantity > 0 && record.amountRaw % record.quantity === 0 && (_jsx(Field, { label: "\u6210\u4EA4\u5355\u4EF7", wide: true, children: formatPrice(record.amountRaw / record.quantity) })), _jsx(Field, { label: "\u4F9B\u5E94\u5546\u4EA4\u6613\u53F7", wide: true, children: info.tradeNo && _jsx(CopyValue, { value: info.tradeNo }) })] })] })), record.kind === "warehouse_claim" && (_jsxs("section", { className: "lumen-order-section", children: [_jsx("h3", { children: "\u8BA4\u9886\u4E0E\u90AE\u4EF6\u4EA4\u4ED8" }), _jsxs("dl", { children: [_jsx(Field, { label: "\u5E93\u5B58\u6279\u6B21", wide: true, children: info.batchId }), _jsx(Field, { label: "\u56FD\u5BB6\u6216\u5730\u533A", children: info.country }), _jsx(Field, { label: "\u63A5\u6536\u90AE\u7BB1", children: info.recipient }), _jsx(Field, { label: "\u90AE\u4EF6\u5DF2\u53D1\u9001", children: info.delivered }), _jsx(Field, { label: "\u90AE\u4EF6\u53D1\u9001\u5931\u8D25", children: info.failed })] })] })), record.kind === "address_order" && (_jsxs("section", { className: "lumen-order-section", children: [_jsx("h3", { children: "\u4EA4\u4ED8\u4FE1\u606F" }), _jsxs("dl", { children: [_jsx(Field, { label: "\u6A21\u7248\u7F16\u53F7", children: info.itemId }), _jsx(Field, { label: "\u63A5\u6536\u90AE\u7BB1", children: info.recipient })] })] })), record.kind === "template_download" && (_jsxs("section", { className: "lumen-order-section", children: [_jsx("h3", { children: "\u4E0B\u8F7D\u4FE1\u606F" }), _jsxs("dl", { children: [_jsx(Field, { label: "\u6A21\u7248\u7F16\u53F7", children: info.itemId }), _jsxs(Field, { label: "\u5DF2\u4E0B\u8F7D / \u6587\u4EF6\u5927\u5C0F", children: [size(info.downloaded), " / ", size(info.bytes)] })] })] }))] }));
 }
 function OrderDialog({ endpoint, selected, esims, dismiss }) {
     const ref = useRef(null);

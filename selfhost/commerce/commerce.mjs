@@ -1,3 +1,5 @@
+import { createGgStore } from './esim-gg.mjs';
+import { createSaleNotices } from './sale-notices.mjs';
 import { createSupport } from './support.mjs';
 import { withLocale } from './locale-html.mjs';
 import { canManageAccounts } from '../resource-operations/account-access.mjs';
@@ -36,6 +38,8 @@ export function createCommerce({ wallet, db, mf, config, identities, deposits, r
       .filter(Boolean),
   );
   const admin = (u) => u.role !== 'customer' && admins.has(u.email.toLowerCase());
+  const gg = createGgStore({ config, db, wallet, admin });
+  const notices = createSaleNotices({ config, db, mf, identities });
   const origins = new Set([config.origin, ...(config.aliasOrigins || [])]);
   const address = createAddressBilling({ db, mf, wallet, config });
   const support = createSupport({db,config,readBody,address});
@@ -48,6 +52,9 @@ export function createCommerce({ wallet, db, mf, config, identities, deposits, r
   });
   async function route(req, res, url, user) {
     const path = url.pathname;
+    if (req.method === 'POST' && res.once) res.once('finish', () => {
+      if (res.statusCode < 400) notices.schedule();
+    });
     if (await support.route(req,res,url,user)) return true;
     if (await warehouse.route(req, res, url, user)) return true;
     if (path === '/__host/payment-review' && !admin(user)) return json(res, 403, { error: '仅管理员可核对转账。' });
@@ -97,6 +104,17 @@ export function createCommerce({ wallet, db, mf, config, identities, deposits, r
           throw fault(400, '请求格式无效或内容过大。');
         }
       };
+      if (path.startsWith('/api/commerce/estonia/')) {
+        const result = await gg.handle(user, path.slice('/api/commerce/estonia/'.length), req.method, fields);
+        if (!Buffer.isBuffer(result)) return json(res, 200, result);
+        res.writeHead(200, {
+          'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'content-disposition': 'attachment; filename="Estonia-eSIM.xlsx"',
+          'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff',
+        });
+        res.end(result);
+        return true;
+      }
       const historyRoute = /^\/api\/commerce\/(admin\/)?purchase-history(\/detail)?$/.exec(path);
       if (historyRoute) {
         const allUsers = Boolean(historyRoute[1]);
@@ -279,6 +297,8 @@ export function createCommerce({ wallet, db, mf, config, identities, deposits, r
     route,
     reviewFailure: address.reviewFailure,
     async sync() {
+      void gg.reconcile().catch(() => console.warn('Line activation reconciliation deferred'));
+      void notices.flush().catch(() => console.warn('Purchase notification deferred'));
       void support.flushNotifications().catch(() => console.warn('Support notifications deferred'));
       await Promise.all([address.sync(), warehouse.recover?.()]);
     },

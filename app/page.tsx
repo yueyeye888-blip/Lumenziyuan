@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import SupplierTemplateLibrary from "@/components/supplier-template-library";
+import { EstoniaMarket } from "@/components/estonia-mobile";
 import PurchaseHistory from "@/components/purchase-history";
 import { MarketTableHost, useMarketTable, type MarketTableOptions } from "@/components/market-table-host";
 import { ResourceMarketDirectory, MarketCategoryHeader, useResourceMarket, matchesMarketBatch, type MarketCategoryId } from "@/components/resource-market";
@@ -883,7 +884,8 @@ export default function Home() {
         {view === "store" && market.category && (
           <MarketCategoryHeader label={market.category.label} onBack={() => market.choose(null)} />
         )}
-        {view === "store" && market.category && market.category.id !== "esim" && (
+        {view === "store" && market.category?.id === "estonia-mobile" && viewer && <EstoniaMarket />}
+        {view === "store" && market.category?.id === "email" && (
           viewer && <WarehouseView key={market.category.id} marketCategory={market.category.id} />
         )}
         {showEsimMarket && (
