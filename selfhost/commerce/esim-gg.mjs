@@ -1,15 +1,16 @@
+import { createAirtime } from './gg-airtime.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fault } from './wallet.mjs';
 import { discountedPrice } from './pricing.mjs';
 import { canManageAccounts } from '../resource-operations/account-access.mjs';
-import { fingerprint, hash, profile, profileVault, ggWorkbook, qrPng } from './gg-profile.mjs';
+import { fingerprint, hash, labels, profile, profileVault, ggWorkbook, qrPng } from './gg-profile.mjs';
 
 const retail = 100_000; // 10 U final retail; no eSIMAccess multiplier.
 const missing = () => fault(404,'Line not found');
 const unavailable = () => fault(503,'Provider unavailable');
-const sellable = line => line && line.status === 'active' && !!line.lpa;
+const sellable = line => line && line.status === 'active' && !!line.iccid && !!line.lpa && (!line.info?.type || line.info.type==='global');
 const parseIds = (ids,limit=250) => {
   if (!Array.isArray(ids) || !ids.length || ids.length>limit ||
       ids.some(id => typeof id !== 'string' || !/^[a-f\d]{64}$/.test(id)) || new Set(ids).size !== ids.length)
@@ -28,7 +29,9 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
   const vault = profileVault(config.bindings);
   const connected = /^eg_u_[a-zA-Z0-9_-]+$/.test(settings.apiKey || '');
   const enabled = connected && vault.ready && settings.resale === true;
-  const initial = new Set(settings.initial || []);
+  const direct = settings.mode==='new';
+  const initial = new Set(direct ? [] : settings.initial || []);
+  const reserved = new Set(settings.reserved || []);
   db.exec(`CREATE TABLE IF NOT EXISTS gg_inventory(
     id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('listed','private','sold')),
     changed INTEGER NOT NULL, actor TEXT NOT NULL);
@@ -53,6 +56,8 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
       return await response.json();
     } catch { throw unavailable(); }
   }
+  const airtime=createAirtime({config,db,wallet,api,post,now,vault,connected,
+    refresh:()=>sync(0),getBalance,clearBalance:()=>{providerBalance=null;}});
   const commit = db.prepare('INSERT OR IGNORE INTO gg_inventory VALUES(?,?,?,?,?)');
   const listing = db.prepare('SELECT * FROM gg_inventory WHERE id=?');
   function pool(snap) {
@@ -68,7 +73,7 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
       let state = 'private';
       if (row?.state === 'sold' || keys.some(k=>taken.has(k))) state = 'sold';
       else if (pendingNumbers.has(keys[0]) || !sellable(line) || keys.some(k=>unique.has(k))) state = 'blocked';
-      else if (row?.state === 'listed' && row.fingerprint === fingerprint(line)) {
+      else if (!direct && !reserved.has(fingerprint(line)) && row?.state === 'listed' && row.fingerprint === fingerprint(line)) {
         state = 'listed';
         available.push(line);
         for (const k of keys) unique.add(k);
@@ -87,14 +92,16 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
       if (lines.has(line.id)) throw unavailable();
       lines.set(line.id,line);
     }
-    if (!lines.size && initial.size) throw unavailable();
+    if (!lines.size && (initial.size || reserved.size || data.lines.length || snapshot?.lines.size)) throw unavailable();
     wallet.atomic(() => {
       for (const line of lines.values()) {
         if (initial.has(fingerprint(line)) && sellable(line))
           commit.run(line.id,fingerprint(line),'listed',now(),'initial');
       }
     });
-    snapshot = { at:now(), lines, numbers: data.lines.map(l=>hash(String(l?.number || l?.msisdn))) };
+    const at=now();
+    airtime.observe(lines,at);
+    snapshot = { at, lines, numbers: data.lines.map(l=>hash(String(l?.number || l?.msisdn))) };
     return snapshot;
   }
   async function sync(maxAge=60_000) {
@@ -112,7 +119,7 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
   const price = user => discountedPrice(retail,user);
   const summary = line => {
     const {id,number,iccid,balance,lastUsage,validUntil,status,order}=line;
-    return {id,number,iccid,balance,lastUsage,validUntil,status,order};
+    return {id,number,iccid,balance,lastUsage,validUntil,status,order,nickname:line.info?.nickname || null};
   };
   const owned = db.prepare(`SELECT d.*,o.user_id FROM gg_deliveries d JOIN gg_orders o ON d.order_id=o.id
     WHERE o.user_id=? AND (? IS NULL OR o.id=?) ORDER BY o.created_at DESC,d.rowid`);
@@ -125,7 +132,7 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
   }
   async function choose(user,ids) {
     if (admin(user)) {
-      const snap = await sync();
+      const snap = await sync().catch(()=>airtime.offline());
       return ids.map(id=>{
         const row = db.prepare('SELECT order_id FROM gg_deliveries WHERE line_id=?').get(id);
         const item = snap.lines.get(id);
@@ -199,12 +206,14 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
     }
   }
   async function reconcile() {
-    if (connected && pending.get()) settleOpenings(await sync(0));
+    if (!connected) return;
+    if (pending.get()) settleOpenings(await sync(0));
+    else if (vault.ready) await sync(180_000);
   }
-  async function post(endpoint,data) {
+  async function post(endpoint,data,number) {
     const response = await request('https://api.esim.gg/api/'+endpoint,{
       method:'POST', redirect:'error', signal:AbortSignal.timeout(15_000),
-      headers:{ Authorization:'Bearer '+settings.apiKey, 'content-type':'application/json' },
+      headers:{ Authorization:'Bearer '+settings.apiKey, 'content-type':'application/json',...(number && {'X-MSISDN':number}) },
       body:JSON.stringify(data),
     });
     const body = await response.json();
@@ -288,9 +297,9 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
   async function handle(user,action,method,fields) {
     const owner=canManageAccounts(config,user);
     if (method==='GET' && ['stock','market'].includes(action)) {
-      const snap = connected && (enabled || admin(user)) ? await sync() : null;
-      const available = enabled ? pool(snap).available.length : 0;
-      const result = {connected,enabled,available,onDemand:available===0 && canOpen(),unitRaw:price(user)};
+      const snap = !direct && connected && (enabled || admin(user)) ? await sync() : null;
+      const available = enabled && !direct ? pool(snap).available.length : 0;
+      const result = {connected,enabled,direct,available,onDemand:available===0 && canOpen(),unitRaw:price(user)};
       if (action==='market') Object.assign(result, {
         isAdmin:admin(user),manager:owner,
         pending:db.prepare("SELECT id FROM gg_openings WHERE user_id=? AND state='pending'").get(user.id)?.id,
@@ -303,16 +312,17 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
     if (action==='inventory') {
       if (!admin(user)) throw fault(403,'Administrator only');
       const force=body.refresh===true;
-      const [snap,balance]=await Promise.all([sync(force ? 2000 : 60_000),getBalance(force).catch(()=>null)]);
+      const [snap,balance]=await Promise.all([sync(force ? 0 : 60_000).catch(()=>airtime.offline()),getBalance(force).catch(()=>null)]);
       const {states,available}=pool(snap);
       const rank={listed:0,blocked:1,private:2,sold:3};
       const orderIds=new Map(db.prepare('SELECT line_id,order_id FROM gg_deliveries').all().map(r=>[r.line_id,r.order_id]));
-      return {balance,at:snap.at,pending:pending.all().map(row=>({id:row.id,at:row.created_at})),listed:available.length,items:[...snap.lines.values()].map(line=>({
-        ...summary(line),state:states.get(line.id),order:orderIds.get(line.id),
+      return {balance,botReady:airtime.botReady(),at:snap.at,stale:!!snap.stale,direct,pending:pending.all().map(row=>({id:row.id,at:row.created_at})),listed:available.length,items:[...snap.lines.values()].map(line=>({
+        ...summary(line),state:states.get(line.id),order:orderIds.get(line.id),reserved:reserved.has(fingerprint(line)),
+        lastCountry:line.info?.last_seen_country,firstUse:line.info?.first_use,provider:line.info?.provider,
       })).sort((a,b)=>rank[a.state]-rank[b.state])};
     }
     if (action==='list') {
-      if (!owner || !enabled) throw fault(403,'Sales unavailable');
+      if (!owner || !enabled || direct) throw fault(403,'Sales unavailable');
       if (typeof body.listed!=='boolean') throw fault(400,'Invalid selection');
       const ids=parseIds(body.ids);
       const snap=await sync(0);
@@ -320,7 +330,7 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
         const {states}=pool(snap);
         for (const id of ids) {
           const item=snap.lines.get(id);
-          if (!item || !['listed','private'].includes(states.get(id))) throw fault(409,'Stock changed');
+          if (!item || reserved.has(fingerprint(item)) || !['listed','private'].includes(states.get(id))) throw fault(409,'Stock changed');
           const state=body.listed?'listed':'private';
           if (!listing.get(id)) commit.run(id,fingerprint(item),state,now(),user.id);
           else db.prepare("UPDATE gg_inventory SET fingerprint=?,state=?,changed=?,actor=? WHERE id=? AND state!='sold'")
@@ -328,6 +338,10 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
         }
         return {available:pool(snap).available.length};
       });
+    }
+    if (action==='airtime') {
+      if(!owner) throw fault(403,'Administrator only');
+      return airtime.recharge(user,body);
     }
     if (action==='buy') return buy(user,body);
     if (action==='order') {
@@ -342,19 +356,21 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
       try {
         const current = profile((await api('line/get_line',item.number)).line);
         // A recycled number or a new installation code requires an administrator review.
-        if (current?.id===item.id && current.lpa && (admin(user)||current.lpa===item.lpa)) {
+        if (current?.id===item.id && (admin(user)||(current.lpa && current.lpa===item.lpa))) {
           line={...current,order:item.order}; live=true;
         }
       } catch { /* Confirmed delivery data remain available when the provider is down. */ }
       const png=qrPng(line.lpa);
-      return {line,live,qr:png ? 'data:image/png;base64,'+png.toString('base64') : null};
+      const management=admin(user) ? { labels, history:airtime.history(line.id), canRecharge:owner && !!line.iccid && live } : {};
+      if (!admin(user)) { const {info,...safe}=line; line=safe; }
+      return {line,live,...management,qr:png ? 'data:image/png;base64,'+png.toString('base64') : null};
     }
     if (action==='export') {
       if (exporting>=2) throw fault(429,'Export busy');
       exporting++;
       try {
         const items=await choose(user,parseIds(body.ids));
-        const workbook=await ggWorkbook(items);
+        const workbook=await ggWorkbook(admin(user) ? items : items.map(({info,...safe})=>safe));
         return workbook.buffer;
       } finally { exporting--; }
     }

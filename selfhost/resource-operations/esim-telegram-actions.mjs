@@ -1,3 +1,4 @@
+import { airtimeFor, ggPrefix } from '../commerce/gg-airtime.mjs';
 import { createHash, randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -689,7 +690,21 @@ export function createTelegramDirectActions({root,config,currentAdmin,loadShared
             throw Error('unexpected_bot_updates');
           }
           if (ownCallback) {
-            if (status.reconfirming) {
+            if (update.callback_query.data.startsWith(ggPrefix)) {
+              const query=update.callback_query;
+              const service=airtimeFor(config);
+              if(status.reconfirming || !service || current()?.id!==available.user.id) {
+                await acknowledge(available,query,'本次未执行，请重新核对后再点击。');
+                if(status.reconfirming) status.reconfirmedCallbacks++;
+              } else {
+                const action=service.click(available,query);
+                if(action.run) track(action.id,async()=>{
+                  await action.run(()=>!closed && current()?.id===available.user.id);
+                  if(!closed) await service.drain(available,transport);
+                });
+                await acknowledge(available,query,action.text);
+              }
+            } else if (status.reconfirming) {
               // Operator chose not to execute actions that might have accumulated
               // while polling was unavailable. Only consume known callbacks
               // bound to this specific chat, bot, user, and persisted reminder.
@@ -720,6 +735,8 @@ export function createTelegramDirectActions({root,config,currentAdmin,loadShared
         status.ready=true;status.reason='ready';
         stage='reconcile';
         reconcile(available);
+        const gg=airtimeFor(config);
+        if (gg && current()?.id===available.user.id) track('gg:drain',()=>gg.drain(available,transport));
         kickMarkup(available);
       } catch(error) {
         if (closed) return;

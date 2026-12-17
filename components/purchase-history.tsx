@@ -513,6 +513,8 @@ export default function PurchaseHistory({ onOpenEsim, allUsers = false, esims, o
           <p>{allUsers ? "查看所有用户的购买、续订和交付记录。" : "按商品类型查找购买、续订和交付记录。"}</p>
         </div>
         <div className="lumen-purchase-actions">
+          {onSwitchScope && <button type="button" className="lumen-purchase-secondary"
+            onClick={()=>{window.location.href="/?market=estonia-mobile#gg-lines";}}>管理爱沙尼亚号码</button>}
           {onSwitchScope && <button type="button" className="lumen-purchase-secondary" onClick={onSwitchScope}>
             {allUsers ? "返回我的购买" : "全部购买记录"}
           </button>}

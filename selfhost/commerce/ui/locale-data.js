@@ -1536,3 +1536,5 @@ Object.assign(window.LumenLocaleData, {
 });
 
 Object.assign(window.LumenLocaleData, { '按需开卡': 'On demand' });
+
+Object.assign(window.LumenLocaleData, { '管理爱沙尼亚号码': 'Manage Estonian lines' });

@@ -33,8 +33,14 @@ async function officialQr(value, fetcher) {
   } catch { return null; }
 }
 
+function columnName(n) {
+  let text='';
+  for (; n>0; n=Math.floor((n-1)/26)) text=String.fromCharCode(65+(n-1)%26)+text;
+  return text;
+}
+
 function cell(value, row, column) {
-  const name = `${String.fromCharCode(65 + column)}${row}`;
+  const name = `${columnName(column+1)}${row}`;
   return typeof value === 'number' ? `<c r="${name}"><v>${value}</v></c>` : `<c r="${name}" t="inlineStr"${row === 1 ? ' s="1"' : ''}><is><t xml:space="preserve">${escape(value)}</t></is></c>`;
 }
 
@@ -72,7 +78,7 @@ export async function makeQrWorkbook({ entries, images, cols, widths, pixels = 9
   zip.file('xl/workbook.xml', `<workbook xmlns="${spreadsheet}" xmlns:r="${relationships}"><sheets><sheet name="eSIM 二维码" sheetId="1" r:id="rId1"/></sheets></workbook>`);
   zip.file('xl/_rels/workbook.xml.rels', rels(`<Relationship Id="rId1" Type="${relationships}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${relationships}/styles" Target="styles.xml"/>`));
   zip.file('xl/styles.xml', `<styleSheet xmlns="${spreadsheet}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1D3B72"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center" horizontal="center"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`);
-  const lastColumn = String.fromCharCode(64 + cols.length);
+  const lastColumn = columnName(cols.length);
   zip.file('xl/worksheets/sheet1.xml', `<worksheet xmlns="${spreadsheet}" xmlns:r="${relationships}"><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths.map((width, i) => `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join('')}</cols><sheetData><row r="1" ht="25" customHeight="1">${cols.map((label, i) => cell(label, 1, i)).join('')}</row>${rows.join('')}</sheetData><autoFilter ref="A1:${lastColumn}${entries.length + 1}"/>${anchors.length ? '<drawing r:id="rId1"/>' : ''}</worksheet>`);
   if (anchors.length) {
     zip.file('xl/worksheets/_rels/sheet1.xml.rels', rels(`<Relationship Id="rId1" Type="${relationships}/drawing" Target="../drawings/drawing1.xml"/>`));
