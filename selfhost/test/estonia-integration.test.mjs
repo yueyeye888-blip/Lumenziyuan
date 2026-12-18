@@ -75,6 +75,12 @@ test('API inventory is opt-in, EUR airtime separate from 10 U retail, admin list
   assert.equal(a.id,b.id);
   assert.equal(wallet.balance(user.id),300000);
   assert.equal(a.items.length,2);
+  const offer=await read(user,'offer');
+  assert.equal(offer.unitRaw,100000);
+  assert.equal(offer.balanceRaw,300000);
+  assert.equal('mine' in offer,false);
+  assert.equal((await read(user,'market')).mine.length,2);
+  assert.equal((await read(other,'market')).mine.length,0);
   assert.equal((await read(user,'stock')).available,0);
   const records=await listPurchaseHistory({db,userId:user.id,category:'estonia'});
   assert.equal(records.records[0].id,a.id);

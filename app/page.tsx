@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import SupplierTemplateLibrary from "@/components/supplier-template-library";
-import { EstoniaMarket } from "@/components/estonia-mobile";
+import { EsimTabs, SimIcon, useEsimNavigation, useNumberSearch } from "@/components/esim-navigation";
+import { EstoniaMarket, EstoniaLines } from "@/components/estonia-mobile";
 import PurchaseHistory from "@/components/purchase-history";
 import { MarketTableHost, useMarketTable, type MarketTableOptions } from "@/components/market-table-host";
 import { ResourceMarketDirectory, MarketCategoryHeader, useResourceMarket, matchesMarketBatch, type MarketCategoryId } from "@/components/resource-market";
@@ -422,6 +423,7 @@ export default function Home() {
     | "purchases"
     | "allPurchases"
     | "history"
+    | "numberEsims"
     | "warehouse"
     | "samples"
     | "templates"
@@ -431,6 +433,8 @@ export default function Home() {
   >("store");
   const marketTableEnabled = useMarketTable();
   const market = useResourceMarket(() => setView("store"));
+  const openEsim = useEsimNavigation(view, setView);
+  const numberSearch = useNumberSearch(view,market.category?.id);
   const showEsimMarket = view === "favorites" || (view === "store" && market.category?.id === "esim");
   const [activeGroup, setActiveGroup] = useState("全部资源");
   const [query, setQuery] = useState("");
@@ -690,8 +694,14 @@ export default function Home() {
           <NavItem
             icon={<PackageCheck size={18} />}
             label="我的购买"
-            active={view === "purchases" || view === "history"}
+            active={view === "purchases"}
             onClick={() => { setMobileNav(false); setView("purchases"); }}
+          />
+          <NavItem
+            icon={<SimIcon />}
+            label="eSIM 管理"
+            active={view === "history" || view === "numberEsims"}
+            onClick={() => { setMobileNav(false); openEsim(view === "numberEsims" ? "numberEsims" : "history"); }}
           />
           <NavItem
             icon={<Archive size={18} />}
@@ -793,12 +803,13 @@ export default function Home() {
               size={17}
             />
             <input
-              value={query}
+              value={numberSearch.scope ? numberSearch.value : query}
               onChange={(e) => {
+                if (numberSearch.scope) return numberSearch.set(e.target.value);
                 setQuery(e.target.value);
                 if (view === "store" && market.category?.id !== "esim" && e.target.value.trim()) market.choose("esim");
               }}
-              placeholder="搜索 eSIM 国家、套餐或运营商…"
+              placeholder={numberSearch.scope === "rates" ? "搜索国家、运营商或 PLMN…" : numberSearch.scope === "lines" ? "搜索号码、备注、ICCID 或订单…" : "搜索 eSIM 国家、套餐或运营商…"}
               className="h-11 w-full rounded-xl border border-[#e2e7ef] bg-[#f8fafc] pl-10 pr-4 text-sm outline-none transition focus:border-[#87a3d9] focus:bg-white focus:ring-4 focus:ring-blue-50"
             />
           </div>
@@ -884,7 +895,7 @@ export default function Home() {
         {view === "store" && market.category && (
           <MarketCategoryHeader label={market.category.label} onBack={() => market.choose(null)} />
         )}
-        {view === "store" && market.category?.id === "estonia-mobile" && viewer && <EstoniaMarket />}
+        {view === "store" && market.category?.id === "estonia-mobile" && viewer && <EstoniaMarket search={numberSearch} onManage={() => openEsim("numberEsims")} />}
         {view === "store" && market.category?.id === "email" && (
           viewer && <WarehouseView key={market.category.id} marketCategory={market.category.id} />
         )}
@@ -933,7 +944,8 @@ export default function Home() {
           <PurchaseHistory
             key="mine"
             esims={overview.history?.items}
-            onOpenEsim={() => setView("history")}
+            onOpenEsim={() => openEsim("history")}
+            onOpenNumbers={() => openEsim("numberEsims")}
             onSwitchScope={isAdmin ? () => setView("allPurchases") : undefined}
           />
         )}
@@ -941,17 +953,15 @@ export default function Home() {
           <PurchaseHistory
             key="all"
             allUsers
+            onOpenNumbers={() => openEsim("numberEsims")}
             esims={overview.history?.items}
             onSwitchScope={() => setView("purchases")}
           />
         )}
-        {view === "history" && (
-          <div className="lumen-purchase-breadcrumb">
-            <button type="button" className="lumen-purchase-secondary" onClick={() => setView("purchases")}>
-              返回我的购买
-            </button>
-          </div>
+        {(view === "history" || view === "numberEsims") && (
+          <EsimTabs numbers={view === "numberEsims"} open={openEsim} orders={() => setView("purchases")} />
         )}
+        {view === "numberEsims" && viewer && <EstoniaLines search={numberSearch} />}
         {view === "history" && (
           <HistoryView overview={overview} onArchiveUpdated={(ids, archivedAt) => {
             const updated = new Set(ids);
@@ -2429,21 +2439,18 @@ function SupplierSyncView({ overview }: { overview: PlatformOverview }) {
               GG
             </span>
             <div>
-              <h2 className="font-semibold">eSIM.GG / TravelSIM</h2>
-              <p className="mt-1 text-xs text-slate-500">等待商务 API 凭证</p>
+              <h2 className="font-semibold">eSIM.GG</h2>
+              <p className="mt-1 text-xs text-slate-500">爱沙尼亚手机号</p>
             </div>
           </div>
           <div className="mt-7 rounded-xl bg-[#faf8ff] p-4 text-xs leading-5 text-slate-600">
-            取得白标或批发 API
-            后，将在此同步号码、余额、到期日、二维码和续订能力。
+            在 eSIM 管理中查看号码、余额、有效期和安装码。
           </div>
           <a
-            href="https://topconnect.com/sales-inquiries/"
-            target="_blank"
-            rel="noreferrer"
+            href="/?esim=estonia"
             className="mt-5 inline-flex text-xs font-semibold text-[#65479e]"
           >
-            申请上游 API ↗
+            管理爱沙尼亚号码
           </a>
         </div>
       </section>
@@ -2594,25 +2601,22 @@ function AdminView({ overview }: { overview: PlatformOverview }) {
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-semibold">eSIM.GG</h2>
                 <span className="rounded-full bg-[#fff4e5] px-2 py-0.5 text-[10px] font-medium text-[#ae671c]">
-                  待商务接入
+                  +372
                 </span>
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                官网没有公开 API 文档，需要联系支持申请
+                爱沙尼亚手机号
               </p>
             </div>
           </div>
           <div className="mt-6 rounded-xl bg-[#faf8ff] p-4 text-xs leading-5 text-slate-600">
-            已登记为第二供应平台。获得 reseller/API
-            凭证后，可同步余额、号码、套餐和历史订单。
+            按目的地查看覆盖网络和通话、短信、流量资费。
           </div>
           <a
-            href="https://esim.gg/support/contact-us"
-            target="_blank"
-            rel="noreferrer"
+            href="/?market=estonia-mobile#gg-rates"
             className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-[#65479e]"
           >
-            联系 eSIM.GG 支持 <span aria-hidden>↗</span>
+            覆盖及资费
           </a>
         </div>
       </section>

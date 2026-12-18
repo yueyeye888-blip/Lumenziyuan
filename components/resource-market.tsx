@@ -38,6 +38,8 @@ export function useResourceMarket(reopenMarket: () => void) {
   function choose(id: MarketCategoryId | null) {
     const next = marketCategories.find((entry) => entry.id === id) ?? null;
     const url = new URL(location.href);
+    url.searchParams.delete("esim");
+    if (url.hash.startsWith("#gg-")) url.hash = "";
     if (next) url.searchParams.set("market", next.id);
     else url.searchParams.delete("market");
     if (url.href !== location.href) history.pushState(history.state, "", url);

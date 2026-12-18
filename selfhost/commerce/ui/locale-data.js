@@ -1538,3 +1538,15 @@ Object.assign(window.LumenLocaleData, {
 Object.assign(window.LumenLocaleData, { '按需开卡': 'On demand' });
 
 Object.assign(window.LumenLocaleData, { '管理爱沙尼亚号码': 'Manage Estonian lines' });
+
+Object.assign(window.LumenLocaleData, {
+  'eSIM 管理': 'eSIM Management',
+  'eSIM 流量卡': 'Data eSIMs',
+  '覆盖及资费': 'Coverage & rates',
+  '在 eSIM 管理中查看号码、余额、有效期和安装码。': 'View numbers, airtime, validity and installation codes in eSIM Management.',
+  '按目的地查看覆盖网络和通话、短信、流量资费。': 'Check coverage and calling, messaging and data rates by destination.'
+});
+Object.assign(window.LumenLocaleData, {
+  '搜索国家、运营商或 PLMN…': 'Search countries, carriers or PLMN…',
+  '搜索号码、备注、ICCID 或订单…': 'Search numbers, nicknames, ICCIDs or orders…'
+});

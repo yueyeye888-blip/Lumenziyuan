@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { NumberSearch } from "./esim-navigation";
+import { EstoniaRates } from "./estonia-rates";
 
 type T = (cn: string, en: string) => string;
 type Row = {
@@ -63,7 +65,7 @@ function Guide({ t }: {t:T}) {
         t("这是爱沙尼亚 +372 预付费手机号，支持的通话、短信和数据服务取决于所在地。无固定月费，用量从卡内欧元话费扣除。与纯流量 eSIM 的安装、漫游和有效期规则不同。",
           "A prepaid Estonian mobile number. Voice, texts and data depend on the destination. Usage draws from the line’s EUR credit with no monthly fee. Data-only eSIMs have separate rules.")],
       [t("如何确认设备和地区可用？","Will it work on my device?"),
-        t("先确认手机支持 eSIM、无运营商锁，再查看下方覆盖地图和资费。出行前按目的地确认通话、短信、数据分别是否可用。使用实体转接卡前也要确认管理应用兼容。",
+        t("先确认手机支持 eSIM、无运营商锁，再查看「覆盖地图」和「覆盖及资费」。出行前按目的地确认通话、短信、数据分别是否可用。使用实体转接卡前也要确认管理应用兼容。",
           "Check eSIM support and carrier lock, then check each service in your destination on the coverage and rates pages. For a physical adapter, check the card and its management app too.")],
       [t("账户余额和卡内话费怎么区分？","Which balance am I using?"),
         t("本站 U 余额用于购买。每个号码的欧元余额用于通信，卡与卡之间独立。开卡费和话费分开计算，普通号码本身免选号费也需要开卡成本。需要充话费时请提供订单号联系本站支持。",
@@ -71,8 +73,8 @@ function Guide({ t }: {t:T}) {
     ]],
     [t("安装与换机","Installation & transfer"),[
       [t("如何扫码安装？","How do I install it?"),
-        t("连接稳定的 Wi-Fi。在「我的购买 → 爱沙尼亚手机号」查看详情，用另一块屏幕显示二维码。iPhone 打开「设置 → 蜂窝网络 → 添加 eSIM」，安卓在 SIM 卡管理中添加 eSIM。无法扫码时，可在手动输入页面使用下方的 SM-DP+ 和激活码。安装后启用线路。",
-          "Connect to Wi-Fi. Open My Purchases → Estonia mobile number on another screen. On iPhone use Settings → Cellular → Add eSIM. On Android use the SIM manager. Scan the QR or enter the SM-DP+ and activation code from Details, then switch on the line.")],
+        t("连接稳定的 Wi-Fi。在「eSIM 管理 → 爱沙尼亚手机号」查看详情，用另一块屏幕显示二维码。iPhone 打开「设置 → 蜂窝网络 → 添加 eSIM」，安卓在 SIM 卡管理中添加 eSIM。无法扫码时，可在手动输入页面使用下方的 SM-DP+ 和激活码。安装后启用线路。",
+          "Connect to Wi-Fi. Open eSIM Management → Estonian Mobile Numbers on another screen. On iPhone use Settings → Cellular → Add eSIM. On Android use the SIM manager. Scan the QR or enter the SM-DP+ and activation code from Details, then switch on the line.")],
       [t("换机前一定要做什么？","How do I move to a new phone?"),
         t("旧机保持联网，先确认能发送删除通知。用系统 eSIM 设置或原 LPA 管理应用移除，切勿使用 STK / SIM 工具包删除。确认释放后等约 10 分钟，再在新设备扫码。如果不确定，请先联系支持，避免锁卡。",
           "Keep the old device online. Use native eSIM settings or the original LPA app to remove the profile and confirm deletion was reported. Avoid STK / SIM Toolkit deletion. Wait about 10 minutes before scanning on the new device. Ask support first if unsure.")],
@@ -99,8 +101,8 @@ function Guide({ t }: {t:T}) {
         t("定期查看号码详情中的有效期。符合条件的通话、短信、数据使用或充值会重新计算 365 天活跃期。长期无有效活动可能被回收，请在到期前使用并确认有效期已更新。",
           "Check validity in line details. Qualifying calls, texts, data use or an airtime top-up restart the 365-day activity period. Use the line before expiry and check that validity advances to avoid losing it.")],
       [t("按需开卡如何交付？","What happens after payment?"),
-        t("按需开卡每笔订单开一个新号码，含 1 欧元话费。开卡期间暂时预留余额，明确失败会释放。结果未确认时请勿重复购买。可在「我的购买」查看进度和安装信息。",
-          "On-demand orders include one new standard number with €1 airtime. Funds are held until confirmation and released on rejection. Check My Purchases before trying again.")],
+        t("按需开卡每笔订单开一个新号码，含 1 欧元话费。开卡期间暂时预留余额，明确失败会释放。结果未确认时请勿重复购买。在「我的购买」查看进度，开通后到「eSIM 管理」查看号码和安装码。",
+          "On-demand orders include one new standard number with €1 airtime. Funds are held until confirmation and released on rejection. Check My Purchases for status and eSIM Management for the number and installation code.")],
       [t("遇到问题如何处理？","What should I send support?"),
         t("联系本站支持并提供订单号、号码尾号、设备、所在地区和网络、发生时间及已遮挡敏感资料的截图。换机请说明旧卡移除方式。不要发送完整二维码、激活码、PIN 或 PUK。",
           "Give site support the order ID, last digits, device, country, network, time and a redacted screenshot. Include how you removed the old profile. Never share the QR, activation code, PIN or PUK.")],
@@ -109,16 +111,23 @@ function Guide({ t }: {t:T}) {
           "Report missing or incorrect orders, duplicate charges or coverage issues promptly. Review depends on download, activation, usage and fault history. Usage, device incompatibility or missed third-party codes may limit refunds. Keep the profile while support investigates.")],
     ]],
   ] as const;
-  const links = [["/rates/world-map",t("覆盖地图","Coverage")],["/rates/ee/global",t("实时资费","Rates")],
-    ["/support/faq",t("官方常见问题","Provider FAQ")],["/support/support-policy",t("支持政策","Support policy")],
-    ["/support/refund-policy",t("退款规则","Refund policy")]];
   return <section className="gg-panel gg-guide" id="gg-guide">
     <div className="gg-title"><h2>{t("使用指南与常见问题","Setup & FAQs")}</h2><span>eSIM.GG</span></div>
     <div className="gg-guide-grid">{sections.map(([title,questions])=><div key={title}>
       <h3>{title}</h3>
       {questions.map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}
     </div>)}</div>
-    <nav>{links.map(([path,name])=><a key={path} href={"https://esim.gg"+path} target="_blank" rel="noopener noreferrer">{name} ↗</a>)}</nav>
+    <div className="gg-policy">
+      <details><summary>{t("支持政策","Support policy")}</summary>
+        <p>{t("通过站内工单提交问题。客服会先核对订单、付款、线路归属与安装状态，再根据故障检查网络选择、漫游、余额和旧设备解绑情况。请保留原有配置，确认处理方式后再换机。运营商停网、设备限制和第三方平台的短信验证由相应服务方控制。",
+          "Open a ticket here. Support checks ownership, payment and installation first, then reviews roaming, network selection, credit or device release. Keep your profile until advised. Carrier outages, hardware restrictions and third-party SMS delivery are outside the site's control.")}</p>
+      </details>
+      <details><summary>{t("退款规则","Refund policy")}</summary>
+        <p>{t("已付款却未交付、错发、重复扣款或承诺覆盖地点确认无法使用时，可提交工单复核。已扫码、下载、转移、使用过的号码或话费，因设备或转接卡不兼容、外部验证码限制等产生的请求，可能无法获批。若运营商更改条款或停服，请联系本站核实余款和可退项目。退款须经核查。",
+          "Ask for review if delivery fails, the wrong line arrives, a charge is duplicated or advertised coverage is unusable. Scanning, downloading, transferring or using a profile can limit eligibility, as can incompatible equipment and third-party verification issues. For changed terms or service closure, ask support to check unused credit and applicable refunds.")}</p>
+      </details>
+      <a href="/__host/support">{t("提交站内工单","Contact site support")}</a>
+    </div>
   </section>;
 }
 
@@ -244,18 +253,27 @@ function LineInfo({id,t,close,reload}:{id:string;t:T;close:()=>void;reload?:()=>
       </div>}
   </section>;
 }
-function LineTable({items,t,manager=false,reload,compact=false,direct=false}:{items:Row[];direct?:boolean;t:T;manager?:boolean;reload?:()=>void;compact?:boolean}) {
-  const [query,setQuery]=useState("");
+function lineStatus(value:string,t:T) {
+  const names:Record<string,string>={active:t("可用","Active"),inactive:t("未启用","Inactive"),suspended:t("已暂停","Suspended"),
+    expired:t("已过期","Expired"),pending:t("待开通","Pending"),blocked:t("已停用","Blocked")};
+  return names[value?.toLowerCase()] || value || "—";
+}
+function LineTable({items,t,search,manager=false,reload,compact=false,direct=false}:{items:Row[];search?:NumberSearch;direct?:boolean;t:T;manager?:boolean;reload?:()=>void;compact?:boolean}) {
+  const [localQuery,setLocalQuery]=useState("");
+  const query=search?.value??localQuery;
+  const setQuery=search?.set??setLocalQuery;
   const [state,setState]=useState("");
+  const [status,setStatus]=useState("");
   const [page,setPage]=useState(0);
   const [chosen,setChosen]=useState<string[]>([]);
   const [detail,setDetail]=useState(compact && items.length===1 ? items[0].id : "");
   const [working,setWorking]=useState(false);
   const [error,setError]=useState("");
+  useEffect(()=>{setPage(0);setChosen([]);},[query]);
   const box=useRef<HTMLDivElement>(null);
   const states = {listed:t("可售","For sale"),sold:t("已售","Sold"),private:t("自用","Private"),blocked:t("待核查","Review")};
   const inventory=!!items[0]?.state;
-  const matched=items.filter(i=>(!state || state===i.state || (state==="reserved" && i.reserved) ||
+  const matched=items.filter(i=>(!status || i.status===status) && (!state || state===i.state || (state==="reserved" && i.reserved) ||
     (state==="empty" && i.balance!=null && Number(i.balance)<=0)) && [i.number,i.iccid,i.order,i.nickname,i.lastCountry].some(v=>v?.toLowerCase().includes(query.trim().replace(/^\+/,"").toLowerCase())));
   const size=12;
   const current=Math.min(page,Math.max(0,Math.ceil(matched.length/size)-1));
@@ -286,10 +304,14 @@ function LineTable({items,t,manager=false,reload,compact=false,direct=false}:{it
   return <div className="gg-list">
     <div className="gg-tools">
       {(!compact || items.length>1) && <input type="search" placeholder={t("搜索号码、备注、ICCID 或订单","Number, nickname, ICCID or order")} value={query}
-        onChange={e=>{setPage(0);setQuery(e.target.value);setChosen([]);}}/>}
-      {inventory && <select aria-label={t("库存状态","Stock status")} value={state} onChange={e=>{setPage(0);setState(e.target.value);setChosen([]);}}>
-        <option value="">{t("全部状态","All statuses")}</option><option value="empty">{t("话费耗尽","No airtime")}</option>
-        {direct && <option value="reserved">{t("保留自用","Reserved")}</option>}{Object.entries(states).filter(([k])=>!direct||k!=="listed").map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>}
+        onChange={e=>setQuery(e.target.value)}/>}
+      {!compact && <select value={status} aria-label={t("线路状态","Line status")} onChange={e=>{setPage(0);setStatus(e.target.value);setChosen([]);}}>
+        <option value="">{t("全部线路","All lines")}</option>
+        {[...new Set(items.map(r=>r.status))].filter(Boolean).map(v=><option key={v} value={v}>{lineStatus(v,t)}</option>)}
+      </select>}
+      {(!compact || inventory) && <select aria-label={t("库存状态","Stock status")} value={state} onChange={e=>{setPage(0);setState(e.target.value);setChosen([]);}}>
+        <option value="">{inventory?t("全部归属","All allocations"):t("全部余额","All balances")}</option><option value="empty">{t("话费耗尽","No airtime")}</option>
+        {direct && <option value="reserved">{t("保留自用","Reserved")}</option>}{inventory && Object.entries(states).filter(([k])=>!direct||k!=="listed").map(([k,v])=><option value={k} key={k}>{v}</option>)}</select>}
       {matched.length>1 && matched.length<=250 && <button type="button" onClick={()=>setChosen(ids.length===matched.length?[]:matched.map(r=>r.id))}>
         {ids.length===matched.length?t("清空","Clear"):t("全选结果","Select all")} · {matched.length}</button>}
       {manager && ids.length>0 && <>
@@ -305,7 +327,7 @@ function LineTable({items,t,manager=false,reload,compact=false,direct=false}:{it
         <th><input type="checkbox" aria-label={t("本页全选","Select page")} checked={all}
           onChange={()=>setChosen(all?ids.filter(id=>!rows.some(r=>r.id===id)):[...new Set([...ids,...rows.map(r=>r.id)])])}/></th>
         <th>{t("手机号","Number")}</th>{inventory && <th>{t("归属","Allocation")}</th>}
-        <th>{t("话费","Airtime")}</th>{!compact && <th>{t("有效期","Valid until")} (UTC+8)</th>}
+        {!compact && <th>{t("线路状态","Line status")}</th>}<th>{t("话费","Airtime")}</th>{!compact && <th>{t("有效期","Valid until")} (UTC+8)</th>}
         <th>{t("操作","Actions")}</th>
       </tr></thead>
       <tbody>{rows.map(row=><tr key={row.id}>
@@ -313,6 +335,7 @@ function LineTable({items,t,manager=false,reload,compact=false,direct=false}:{it
           onChange={()=>setChosen(ids.includes(row.id)?ids.filter(id=>id!==row.id):[...ids,row.id])}/></td>
         <td><strong>+{row.number}</strong>{row.nickname && <small>{row.nickname}</small>}<small>ICCID · {row.iccid.slice(-6)}</small></td>
         {row.state && <td><span className={"gg-state gg-"+row.state}>{row.reserved && row.state==="private"?t("保留自用","Reserved"):states[row.state]}</span></td>}
+        {!compact && <td data-label={t("线路状态","Line status")}><span className={"gg-state "+(row.status==="active"?"gg-listed":"")}>{lineStatus(row.status,t)}</span></td>}
         <td data-label={t("话费","Airtime")}>{euro(row.balance)}</td>
         {!compact && <td data-label={t("有效期 (UTC+8)","Valid until (UTC+8)")}>{stamp(row.validUntil)}</td>}
         <td><button className="gg-link" type="button" onClick={()=>{setDetail(row.id);box.current?.scrollIntoView({block:"center"});}}>
@@ -338,53 +361,52 @@ export function GgOrder({id}:{id:string}) {
   return <section className="lumen-order-section gg" data-lumen-no-translate="">
     <h3>{t("安装详情","Installation details")}</h3>
     {items?<LineTable items={items} t={t} compact/>:<p>{failed?t("读取失败","Could not load"):t("读取中…","Loading…")}</p>}
-    <a href="/?market=estonia-mobile#gg-guide">{t("安装与常见问题","Installation & FAQs")} ↗</a>
+    <a href="/?market=estonia-mobile#gg-guide">{t("安装与常见问题","Installation & FAQs")}</a>
   </section>;
 }
 
-export function EstoniaMarket() {
+export function EstoniaMarket({onManage,search}:{onManage:()=>void;search:NumberSearch}) {
   const t=useCopy();
-  const [market,setMarket]=useState<Market>();
-  const [inventory,setInventory]=useState<Inventory>();
+  const [market,setMarket]=useState<Omit<Market,"mine">>();
   const [quantity,setQuantity]=useState(1);
   const [busy,setBusy]=useState(false);
   const [failed,setFailed]=useState(false);
   const [notice,setNotice]=useState<unknown>(null);
   const [last,setLast]=useState<Order>();
   const [reload,setReload]=useState(0);
-  const [inventoryOpen,setInventoryOpen]=useState(false);
-  const [inventoryFail,setInventoryFail]=useState(false);
+  const [section,setSection]=useState("rates");
+  useEffect(()=>{
+    const update=()=>setSection(location.hash==="#gg-guide"?"guide":location.hash==="#gg-map"?"map":"rates");
+    update();
+    if(location.hash.startsWith("#gg-")) requestAnimationFrame(()=>document.getElementById("gg-rates")?.scrollIntoView());
+    window.addEventListener("hashchange",update);
+    return ()=>window.removeEventListener("hashchange",update);
+  },[]);
+  useEffect(()=>{
+    if(search.value && location.hash==="#gg-guide") select("rates");
+  },[search.value]);
+  function select(key:string) {
+    if(key==="guide")search.set("");
+    setSection(key);
+    window.history.replaceState(window.history.state,"","#gg-"+key);
+  }
   const submitting=useRef(false);
   const req=useRef<{requestId:string;quantity:number;quotedRaw:number;fulfilment:string} | null>(null);
   useEffect(()=>{
     let active=true;
-    api<Market>("market").then(m=>{
+    api<Omit<Market,"mine">>("offer").then(m=>{
       if (!active) return;
       setFailed(false);
       setMarket(m);
-      if(m.isAdmin && m.direct && reload===0) setInventoryOpen(true);
       setQuantity(n=>Math.max(1,Math.min(n,m.available || 1)));
-      if (location.hash==="#gg-guide") document.getElementById("gg-guide")?.scrollIntoView();
     }).catch(()=>{if(active)setFailed(true);});
     return ()=>{active=false;};
   },[reload]);
-  useEffect(()=>{
-    if(!inventoryOpen) return;
-    let active=true;
-    setInventoryFail(false);
-    api<Inventory>("inventory",{refresh:reload>0}).then(r=>{if(active)setInventory(r);})
-      .catch(()=>{if(active)setInventoryFail(true);});
-    return ()=>{active=false;};
-  },[inventoryOpen,reload]);
   useEffect(()=>{
     if(!market?.pending) return;
     const timer=setInterval(()=>setReload(n=>n+1),15_000);
     return ()=>clearInterval(timer);
   },[market?.pending]);
-  useEffect(()=>{
-    if(!inventoryOpen || !inventory) return;
-    if(location.hash==="#gg-lines" && reload===0) document.getElementById("gg-lines")?.scrollIntoView();
-  },[inventory,inventoryOpen,reload]);
   const total=(market?.unitRaw||0)*quantity;
   const newLine=!!market?.onDemand;
   const max=Math.max(1,Math.min(market?.available||1,25));
@@ -410,45 +432,90 @@ export function EstoniaMarket() {
       setNotice(e);
     } finally {submitting.current=false;setBusy(false);refresh();}
   }
-  return <div className="gg gg-market" data-lumen-no-translate="">
-    <section className="gg-panel gg-offer">
-      <div className="gg-description">
-        <div className="gg-eyebrow"><span className="gg-flag" aria-hidden="true"/> ESTONIA · +372</div>
-        <h2>{t("爱沙尼亚预付费号码","Estonia prepaid eSIM")}</h2>
-        <div className="gg-chips"><span>{t("移动号码","Mobile number")}</span><span>{t("无月租","No monthly fee")}</span>
-          <span>{t("按量计费","Pay as you go")}</span></div>
-        <p>{t("首次联网后，短信开通可能需要两个工作日。购买前请确认设备支持 eSIM 并核对当地覆盖。第三方验证码不保证送达。",
-          "SMS can take two working days after first connection. Check device compatibility and local coverage. Third-party verification texts are not guaranteed.")}</p>
-        <div className="gg-links"><a href="#gg-guide">{t("安装与常见问题","Setup & FAQs")} ↓</a>
-          <a href="https://esim.gg/rates/ee/global" target="_blank" rel="noopener noreferrer">{t("覆盖及资费","Coverage & rates")} ↗</a></div>
+  return <div className="gg gg-market gg-store" data-lumen-no-translate="">
+    <section className="gg-panel gg-product">
+      <div className="gg-title gg-product-header">
+        <h2>{t("号码套餐","Number plan")}</h2>
+        <div className="gg-links">
+          {market && <span>{t("可用余额","Available balance")} <strong>{money(market.balanceRaw)}</strong></span>}
+          <button type="button" onClick={onManage}>{t("管理已购号码","Manage numbers")}</button>
+        </div>
       </div>
-      <div className="gg-checkout">
-        {failed?<p role="alert">{t("未能获取最新库存。","Couldn't refresh availability.")} <button onClick={refresh}>{t("刷新","Refresh")}</button></p>:
-        !market?<p>{t("正在核对库存…","Checking stock…")}</p>:<>
-          <div className="gg-title"><strong className="gg-price">{money(market.unitRaw)}</strong>
-            <span className="gg-state gg-listed">{market.available?t(`现货 ${market.available} 张`,`${market.available} in stock`):newLine?t("按需开新号","New line on demand"):t("暂时缺货","Sold out")}</span></div>
-          <p>{newLine?t("新开普通号码，含 €1 话费。每次开通一张。","One new standard number per order, with €1 airtime."):
-            t("从已确认的库存中分配，卡内话费以详情为准。","Allocated from verified stock. Airtime varies by line.")}</p>
+      {failed?<p role="alert">{t("未能获取最新库存。","Couldn't refresh availability.")} <button type="button" onClick={refresh}>{t("刷新","Refresh")}</button></p>:
+      !market?<p role="status">{t("正在核对库存…","Checking stock…")}</p>:<>
+        <div className="gg-plan-row">
+          <div className="gg-plan-name"><span className="gg-flag" aria-hidden="true"/><div><strong>{t("爱沙尼亚预付费 eSIM","Estonia prepaid eSIM")}</strong>
+            <small>+372 · {t("移动号码","Mobile number")}</small></div></div>
+          <div><small>{t("计费方式","Billing")}</small><b>{t("按量计费 · 无月租","Pay as you go · No monthly fee")}</b></div>
+          <div><small>{t("开卡方式","Availability")}</small><b>{market.available?t('现货 '+market.available+' 张',market.available+' in stock'):newLine?t("按需开新号","New line on demand"):t("暂时缺货","Sold out")}</b>
+            {newLine && <small>{t("含 €1 话费","Includes €1 airtime")}</small>}</div>
+          <div><small>{t("单价","Unit price")}</small><strong className="gg-price">{money(market.unitRaw)}</strong></div>
+          <div className="gg-plan-pay">
           {!newLine && <div className="gg-title"><span>{t("数量","Quantity")}</span><div className="gg-step">
             <button type="button" aria-label={t("减少","Decrease")} disabled={busy || quantity<=1} onClick={()=>setQuantity(quantity-1)}>−</button>
             <b>{quantity}</b><button type="button" aria-label={t("增加","Increase")} disabled={busy || quantity>=max} onClick={()=>setQuantity(quantity+1)}>+</button>
           </div></div>}
-          <div className="gg-title"><span>{t("可用余额","Available balance")}</span><b>{money(market.balanceRaw)}</b></div>
-          {total>market.balanceRaw && <a href="/?section=wallet&action=recharge">{t("余额不足，前往充值","Insufficient balance · Top up")}</a>}
           <button className="gg-primary gg-buy" disabled={busy || !market.enabled || (!market.available&&!newLine) || !!market.pending || total>market.balanceRaw} type="button" onClick={()=>void buy()}>
             {busy?t("正在核对订单…","Confirming…"):market.pending?t("开卡确认中","Activation pending"):t("确认购买","Buy now")+" · "+money(total)}</button>
-        </>}
-      </div>
+            {total>market.balanceRaw && <a href="/?section=wallet&action=recharge">{t("余额不足，前往充值","Insufficient balance · Top up")}</a>}
+          </div>
+        </div>
+        <p className="gg-plan-note">{newLine?t("每单开通一个普通号码。","One new standard number per order. "):t("库存号码的卡内余额以详情为准。","Airtime varies by line. ")}
+          {t("请先确认设备支持 eSIM 和目的地覆盖。首次联网后，短信可能需要两个工作日开通，第三方验证码不保证送达。",
+            "Check eSIM compatibility and local coverage first. SMS activation may take two working days after connecting. Third-party codes are not guaranteed.")}</p>
+      </>}
     </section>
     {!!notice && <p role="alert">{errorText(notice,t)}</p>}
     {market?.pending && <section className="gg-panel" role="status">{market.pending} · {t("余额已预留，正在核对开卡结果，请勿重复下单。","Funds reserved. Checking activation. Please do not reorder.")}</section>}
-    {last && <section className="gg-panel"><h2>{t("购买成功","Purchase complete")}</h2><div className="gg-title"><p>{last.id}</p><button type="button" onClick={()=>setLast(undefined)}>{t("查看全部号码","All my numbers")}</button></div><LineTable items={last.items} t={t} compact/></section>}
-    {market?.isAdmin && <section className="gg-panel" id="gg-lines">
-      <div className="gg-title"><h2>{t("全部爱沙尼亚号码","All Estonian lines")}</h2>
-        <div className="gg-links">{inventoryOpen && <button type="button" onClick={refresh}>{t("同步线路","Sync lines")}</button>}
-          <button type="button" aria-expanded={inventoryOpen} onClick={()=>setInventoryOpen(!inventoryOpen)}>{inventoryOpen?t("收起","Hide"):t("管理号码","Manage lines")}</button></div>
+    {last && <section className="gg-panel"><div className="gg-title" role="status"><h2>{t("购买成功","Purchase complete")}</h2><p>{last.id}</p><button type="button" onClick={onManage}>{t("查看已购号码","View my numbers")}</button></div></section>}
+    <section className="gg-panel gg-coverage" id="gg-rates">
+      <div className="gg-subnav" role="group" aria-label={t("号码使用信息","Line information")}>
+        {[["rates",t("覆盖及资费","Coverage & rates")],["map",t("覆盖地图","Coverage map")],["guide",t("安装与常见问题","Setup & FAQs")]].map(([id,label])=>
+          <button type="button" key={id} aria-pressed={section===id} onClick={()=>select(id)}>{label}</button>)}
       </div>
-      {inventoryOpen && (inventoryFail?<p role="alert">{t("同步失败，请稍后重试。","Sync failed. Try again.")}</p>:inventory?<>
+      {section==="guide"?<Guide t={t}/>:<EstoniaRates t={t} search={search} map={section==="map"}/>}
+    </section>
+  </div>;
+}
+
+export function EstoniaLines({search}:{search:NumberSearch}) {
+  const t=useCopy();
+  const [market,setMarket]=useState<Market>();
+  const [inventory,setInventory]=useState<Inventory>();
+  const [busy,setBusy]=useState(true);
+  const [failed,setFailed]=useState(false);
+  const [reload,setReload]=useState(0);
+  const refresh=()=>setReload(n=>n+1);
+  useEffect(()=>{
+    let active=true;
+    setBusy(true);setFailed(false);
+    api<Market>("market").then(async m=>{
+      if(!active)return;
+      setMarket(m);
+      if(!m.isAdmin)return;
+      const lines=await api<Inventory>("inventory",{refresh:reload>0});
+      if(active)setInventory(lines);
+    }).catch(()=>{if(active)setFailed(true);}).finally(()=>{if(active)setBusy(false);});
+    return ()=>{active=false;};
+  },[reload]);
+  useEffect(()=>{
+    if(!market?.pending)return;
+    const timer=setInterval(refresh,15000);
+    return ()=>clearInterval(timer);
+  },[market?.pending]);
+  return <div className="gg gg-market gg-management" id="gg-lines" data-lumen-no-translate="">
+    <section className="gg-panel">
+      <div className="gg-title gg-line-title">
+        <h2><span className="gg-flag" aria-hidden="true"/>{market?.isAdmin?t("全部爱沙尼亚号码","All Estonian lines"):t("我的爱沙尼亚号码","My Estonian lines")}</h2>
+        <div className="gg-links">
+          <a href="/?market=estonia-mobile#gg-rates">{t("覆盖及资费","Coverage & rates")}</a>
+          <a href="/?market=estonia-mobile#gg-guide">{t("安装指南","Setup guide")}</a>
+          <button type="button" onClick={refresh} disabled={busy}>{busy?t("同步中…","Syncing…"):market?.isAdmin?t("同步线路","Sync lines"):t("刷新","Refresh")}</button>
+          <a className="gg-add" href="/?market=estonia-mobile">{t("购买号码","Buy number")}</a>
+        </div>
+      </div>
+      {failed && <p role="alert">{t("同步失败，请重试。已显示的数据可能不是最新。","Sync failed. Retry to update the data shown.")}</p>}
+      {market?.isAdmin && inventory && <>
         <div className="gg-stats">
           <div><small>{t("上游号码","Provider lines")}</small><b>{inventory.items.length}</b></div>
           {inventory.direct?<div><small>{t("自用号码","Private lines")}</small><b>{inventory.items.filter(i=>i.state==="private").length}</b></div>:
@@ -461,11 +528,12 @@ export function EstoniaMarket() {
         <small>{inventory.botReady?t("Telegram 提醒已连接","Telegram alerts connected"):t("等待 Telegram 机器人连接","Waiting for Telegram bot connection")}</small>
         {inventory.stale && <p role="alert">{t("上游暂不可用，正在显示上次同步的资料。","Provider offline. Showing the last synced data.")}</p>}
         {inventory.pending.map(row=><p role="status" key={row.id}>{t("开卡待核对","Activation pending")} · {row.id} · {stamp(row.at)}</p>)}
-        <LineTable items={inventory.items} t={t} direct={market.direct} manager={!market.direct && market.manager && market.enabled} reload={refresh}/>
-      </>:<p>{t("同步中…","Syncing…")}</p>)}
-    </section>}
-    {!!market?.mine.length && !last && <section className="gg-panel"><h2>{t("我的号码","My numbers")}</h2>
-      <LineTable items={market.mine} t={t}/></section>}
-    <Guide t={t}/>
+        <LineTable search={search} items={inventory.items} t={t} direct={market.direct} manager={!market.direct && market.manager && market.enabled} reload={refresh}/>
+      </>}
+      {market && !market.isAdmin && <>
+        {market.pending && <p role="status">{market.pending} · {t("开卡确认中，请勿重复购买。","Activation pending. Please do not reorder.")}</p>}
+        {market.mine.length?<LineTable search={search} items={market.mine} t={t}/>:<p>{t("还没有已购号码，开卡后可在这里查看安装码、话费和有效期。","No numbers yet. Installation codes, airtime and validity will appear here after purchase.")}</p>}
+      </>}
+    </section>
   </div>;
 }

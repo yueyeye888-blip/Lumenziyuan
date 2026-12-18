@@ -1,3 +1,4 @@
+import { createRates } from './gg-rates.mjs';
 import { createAirtime } from './gg-airtime.mjs';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,6 +27,7 @@ function readConfig() {
 }
 
 export function createGgStore({ config, db, wallet, admin, settings=readConfig(), request=fetch, now=Date.now }) {
+  const rates = createRates({request,now});
   const vault = profileVault(config.bindings);
   const connected = /^eg_u_[a-zA-Z0-9_-]+$/.test(settings.apiKey || '');
   const enabled = connected && vault.ready && settings.resale === true;
@@ -295,15 +297,18 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
     });
   }
   async function handle(user,action,method,fields) {
+    if (method==='GET' && action==='rates') return rates.get();
+    if (method==='GET' && action==='map') return rates.map();
     const owner=canManageAccounts(config,user);
-    if (method==='GET' && ['stock','market'].includes(action)) {
+    if (method==='GET' && ['stock','offer','market'].includes(action)) {
       const snap = !direct && connected && (enabled || admin(user)) ? await sync() : null;
       const available = enabled && !direct ? pool(snap).available.length : 0;
       const result = {connected,enabled,direct,available,onDemand:available===0 && canOpen(),unitRaw:price(user)};
-      if (action==='market') Object.assign(result, {
+      if (action!=='stock') Object.assign(result, {
         isAdmin:admin(user),manager:owner,
         pending:db.prepare("SELECT id FROM gg_openings WHERE user_id=? AND state='pending'").get(user.id)?.id,
-        balanceRaw:wallet.balance(user.id),mine:forUser(user,null).map(summary),
+        balanceRaw:wallet.balance(user.id),
+        ...(action==='market' && {mine:forUser(user,null).map(summary)}),
       });
       return result;
     }
