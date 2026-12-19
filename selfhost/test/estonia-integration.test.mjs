@@ -146,3 +146,52 @@ for (const mode of ['normal','offline','reject']) test('stock-first opening, no 
   }
   assert.equal(state.calls.filter(x=>x==='checkout/new_line').length,1);
 });
+
+test('admin lines use allocation time, numeric tie breaks and matching QR order regardless of selection order',async t=>{
+  const {read,state}=fixture(t);
+  const recent='2026-12-13T08:42:17';
+  Object.assign(state.lines[0],{id:'9007199254740993',assigned_at:'2026-11-25T23:59:59',date_last_use_ts:2000000000000});
+  Object.assign(state.lines[1],{id:'9007199254740995',assigned_at:recent});
+  Object.assign(state.lines[2],{id:'9007199254740996',assigned_at:recent});
+  state.lines.push({...fake(4),assigned_at:'bad timestamp'},fake(5));
+  const first=await read(owner,'inventory',{});
+  const ordered=[3,2,1,4,5];
+  assert.deepEqual(first.items.map(i=>i.number),ordered.map(n=>fake(n).number));
+  assert.deepEqual(first.items.map(i=>i.purchasedAt),[recent,recent,'2026-11-25T23:59:59',null,null]);
+  assert.deepEqual(first.items.slice(0,3).map(i=>i.state),['private','listed','listed']);
+  state.lines.reverse();
+  const again=await read(owner,'inventory',{refresh:true});
+  assert.deepEqual(again.items,first.items);
+  const selection=first.items.map(i=>i.id).reverse();
+  const zip=await JSZip.loadAsync(await read(owner,'export',{ids:selection}));
+  const sheet=await zip.file('xl/worksheets/sheet1.xml').async('string');
+  const rows=sheet.split('<row ').slice(2);
+  assert.equal(rows.length,ordered.length);
+  for (const [index,n] of ordered.entries()) {
+    assert.ok(rows[index].includes(fake(n).number) && rows[index].includes(fake(n).iccid));
+    const png=await zip.file('xl/media/qr'+(index+1)+'.png').async('nodebuffer');
+    assert.deepEqual(png,qrPng(fake(n).detail.lpa));
+  }
+});
+
+test('buyers see checkout order even when upstream assignment order differs and export clicks are reversed',async t=>{
+  const {read,state,db}=fixture(t);
+  state.lines[0].assigned_at='2026-12-01T10:00:00';
+  state.lines[1].assigned_at='2026-10-01T04:00:00';
+  const first=await read(user,'buy',order());
+  const second=await read(user,'buy',order());
+  const start=Date.UTC(2026,11,15,10);
+  const setTime=db.prepare('UPDATE gg_orders SET created_at=? WHERE id=?');
+  setTime.run(start,first.id);
+  setTime.run(start+2000,second.id);
+  const {mine}=await read(user,'market');
+  assert.deepEqual(mine.map(i=>[i.order,i.purchasedAt]),[[second.id,start+2000],[first.id,start]]);
+  assert.equal(mine[0].number,fake(2).number);
+  const ids=mine.map(line=>line.id).reverse();
+  await assert.rejects(read(other,'export',{ids}),{status:404});
+  const zip=await JSZip.loadAsync(await read(user,'export',{ids}));
+  const xml=await zip.file('xl/worksheets/sheet1.xml').async('string');
+  assert.ok(xml.indexOf(fake(2).number)<xml.indexOf(fake(1).number));
+  assert.deepEqual(await zip.file('xl/media/qr1.png').async('nodebuffer'),qrPng(fake(2).detail.lpa));
+  assert.ok(!xml.includes('2026-10-01'));
+});

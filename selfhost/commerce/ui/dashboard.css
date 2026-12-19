@@ -1002,3 +1002,10 @@ html:has(.lumen-order-dialog[open]) { overflow:hidden; }
 @container gg (max-width:530px) {
   .gg-store .gg-plan-row {grid-template-columns:1fr 1fr}
 }
+
+/* Keep the purchase timestamp visible in the mobile line card. */
+@media (max-width:660px) {
+  .gg-management .gg-scroll td.gg-allocation {grid-area:1 / 3}
+  .gg-management .gg-scroll td.gg-purchase-time::before {white-space:normal}
+  .gg-management .gg-purchase-time time {text-align:right}
+}

@@ -7,7 +7,7 @@ import { EstoniaRates } from "./estonia-rates";
 type T = (cn: string, en: string) => string;
 type Row = {
   id: string; number: string; iccid: string; status: string; balance: string | null;
-  lastUsage: string | null; validUntil: string | null; order?: string;
+  lastUsage: string | null; validUntil: string | null; order?: string; purchasedAt?: string | number | null;
   nickname?: string | null; lastCountry?: string | null; reserved?: boolean;
   state?: "listed" | "private" | "sold" | "blocked";
 };
@@ -258,6 +258,14 @@ function lineStatus(value:string,t:T) {
     expired:t("已过期","Expired"),pending:t("待开通","Pending"),blocked:t("已停用","Blocked")};
   return names[value?.toLowerCase()] || value || "—";
 }
+const purchaseClock=new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Singapore",dateStyle:"short",timeStyle:"medium"});
+function PurchaseTime({value}:{value:Row["purchasedAt"]}) {
+  if(!value) return <>—</>;
+  const iso=typeof value==="number"?new Date(value).toISOString():value;
+  const display=typeof value==="number"?purchaseClock.format(new Date(value)):iso.replace("T"," ").slice(0,19);
+  const utc=typeof value==="string" && value.endsWith("Z");
+  return <time dateTime={iso}>{display.slice(0,10)}<small>{display.slice(11)}{utc?" UTC":""}</small></time>;
+}
 function LineTable({items,t,search,manager=false,reload,compact=false,direct=false}:{items:Row[];search?:NumberSearch;direct?:boolean;t:T;manager?:boolean;reload?:()=>void;compact?:boolean}) {
   const [localQuery,setLocalQuery]=useState("");
   const query=search?.value??localQuery;
@@ -273,13 +281,16 @@ function LineTable({items,t,search,manager=false,reload,compact=false,direct=fal
   const box=useRef<HTMLDivElement>(null);
   const states = {listed:t("可售","For sale"),sold:t("已售","Sold"),private:t("自用","Private"),blocked:t("待核查","Review")};
   const inventory=!!items[0]?.state;
+  const purchaseLabel=t("购买时间","Purchased");
+  const purchaseBasis=inventory?t("上游分配时间","Provider assignment"):"UTC+8";
   const matched=items.filter(i=>(!status || i.status===status) && (!state || state===i.state || (state==="reserved" && i.reserved) ||
     (state==="empty" && i.balance!=null && Number(i.balance)<=0)) && [i.number,i.iccid,i.order,i.nickname,i.lastCountry].some(v=>v?.toLowerCase().includes(query.trim().replace(/^\+/,"").toLowerCase())));
   const size=12;
   const current=Math.min(page,Math.max(0,Math.ceil(matched.length/size)-1));
   const rows=matched.slice(current*size,(current+1)*size);
-  const ids=chosen.filter(id=>items.some(row=>id===row.id));
-  const selected=items.filter(i=>ids.includes(i.id));
+  const checked=new Set(chosen);
+  const selected=matched.filter(row=>checked.has(row.id));
+  const ids=selected.map(row=>row.id);
   const all=!!rows.length && rows.every(item=>ids.includes(item.id));
   async function download(lines:string[]) {
     setWorking(true);setError("");
@@ -326,7 +337,9 @@ function LineTable({items,t,search,manager=false,reload,compact=false,direct=fal
       <div className="gg-scroll"><table><thead><tr>
         <th><input type="checkbox" aria-label={t("本页全选","Select page")} checked={all}
           onChange={()=>setChosen(all?ids.filter(id=>!rows.some(r=>r.id===id)):[...new Set([...ids,...rows.map(r=>r.id)])])}/></th>
-        <th>{t("手机号","Number")}</th>{inventory && <th>{t("归属","Allocation")}</th>}
+        <th>{t("手机号","Number")}</th>
+        {!compact && <th aria-sort="descending">{purchaseLabel} <span aria-hidden="true">↓</span><small>{purchaseBasis}</small></th>}
+        {inventory && <th>{t("归属","Allocation")}</th>}
         {!compact && <th>{t("线路状态","Line status")}</th>}<th>{t("话费","Airtime")}</th>{!compact && <th>{t("有效期","Valid until")} (UTC+8)</th>}
         <th>{t("操作","Actions")}</th>
       </tr></thead>
@@ -334,7 +347,8 @@ function LineTable({items,t,search,manager=false,reload,compact=false,direct=fal
         <td><input type="checkbox" checked={ids.includes(row.id)} aria-label={"+"+row.number}
           onChange={()=>setChosen(ids.includes(row.id)?ids.filter(id=>id!==row.id):[...ids,row.id])}/></td>
         <td><strong>+{row.number}</strong>{row.nickname && <small>{row.nickname}</small>}<small>ICCID · {row.iccid.slice(-6)}</small></td>
-        {row.state && <td><span className={"gg-state gg-"+row.state}>{row.reserved && row.state==="private"?t("保留自用","Reserved"):states[row.state]}</span></td>}
+        {!compact && <td className="gg-purchase-time" data-label={purchaseLabel+" ↓ ("+purchaseBasis+")"}><PurchaseTime value={row.purchasedAt}/></td>}
+        {row.state && <td className="gg-allocation"><span className={"gg-state gg-"+row.state}>{row.reserved && row.state==="private"?t("保留自用","Reserved"):states[row.state]}</span></td>}
         {!compact && <td data-label={t("线路状态","Line status")}><span className={"gg-state "+(row.status==="active"?"gg-listed":"")}>{lineStatus(row.status,t)}</span></td>}
         <td data-label={t("话费","Airtime")}>{euro(row.balance)}</td>
         {!compact && <td data-label={t("有效期 (UTC+8)","Valid until (UTC+8)")}>{stamp(row.validUntil)}</td>}

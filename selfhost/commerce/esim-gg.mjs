@@ -19,6 +19,32 @@ const parseIds = (ids,limit=250) => {
   return ids;
 };
 
+// Provider acquisitions have no local checkout. Preserve the supplier's wall clock
+// for assigned_at values without a zone, including when the web server changes zone.
+function assignmentTime(value) {
+  if (typeof value!=='string') return null;
+  const match=/^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d:\d\d)(\.\d+)?(Z|[+-]\d\d:\d\d)?$/.exec(value);
+  if (!match) return null;
+  const [,day,time,fraction='',zone='']=match;
+  const wall=day+'T'+time+fraction;
+  const ms=Date.parse(wall+'Z');
+  if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0,19)!==wall.slice(0,19)) return null;
+  if (!zone) return wall;
+  const instant=Date.parse(wall+zone);
+  return Number.isFinite(instant) ? new Date(instant).toISOString() : null;
+}
+
+const lineIds=new Intl.Collator('en',{numeric:true});
+function providerOrder(lines) {
+  // Sort a copy so the stock allocation and reconciliation loops keep their order.
+  return Array.from(lines,line=>({...line,purchasedAt:assignmentTime(line.info?.assigned_at)}))
+    .sort((a,b)=>{
+      const x=a.purchasedAt || '', y=b.purchasedAt || '';
+      if (x!==y) return x>y ? -1 : 1;
+      return lineIds.compare(b.info?.id || '',a.info?.id || '') || a.number.localeCompare(b.number);
+    });
+}
+
 function readConfig() {
   try {
     const name = join(process.cwd(),'config','esim-gg.json');
@@ -120,14 +146,14 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
   }
   const price = user => discountedPrice(retail,user);
   const summary = line => {
-    const {id,number,iccid,balance,lastUsage,validUntil,status,order}=line;
-    return {id,number,iccid,balance,lastUsage,validUntil,status,order,nickname:line.info?.nickname || null};
+    const {id,number,iccid,balance,lastUsage,validUntil,status,order,purchasedAt}=line;
+    return {id,number,iccid,balance,lastUsage,validUntil,status,order,purchasedAt,nickname:line.info?.nickname || null};
   };
-  const owned = db.prepare(`SELECT d.*,o.user_id FROM gg_deliveries d JOIN gg_orders o ON d.order_id=o.id
-    WHERE o.user_id=? AND (? IS NULL OR o.id=?) ORDER BY o.created_at DESC,d.rowid`);
+  const owned = db.prepare(`SELECT d.*,o.user_id,o.created_at FROM gg_deliveries d JOIN gg_orders o ON d.order_id=o.id
+    WHERE o.user_id=? AND (? IS NULL OR o.id=?) ORDER BY o.created_at DESC,o.rowid DESC,d.rowid`);
   function delivered(row) {
     const item = vault.open(row.sealed,JSON.stringify([row.user_id,row.order_id,row.line_id]));
-    return { ...item,order:row.order_id };
+    return { ...item,order:row.order_id,purchasedAt:row.created_at };
   }
   function forUser(user,order) {
     return owned.all(user.id,order,order).map(delivered);
@@ -144,12 +170,10 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
         return delivered(backup);
       });
     }
-    const lines = new Map(forUser(user,null).map(l=>[l.id,l]));
-    return ids.map(id=>{
-      const item=lines.get(id);
-      if (!item) throw missing();
-      return item;
-    });
+    const wanted=new Set(ids);
+    const lines=forUser(user,null).filter(line=>wanted.has(line.id));
+    if (lines.length!==ids.length) throw missing();
+    return lines;
   }
   const receipt = (user,id) => {
     const items = forUser(user,id);
@@ -319,12 +343,11 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
       const force=body.refresh===true;
       const [snap,balance]=await Promise.all([sync(force ? 0 : 60_000).catch(()=>airtime.offline()),getBalance(force).catch(()=>null)]);
       const {states,available}=pool(snap);
-      const rank={listed:0,blocked:1,private:2,sold:3};
       const orderIds=new Map(db.prepare('SELECT line_id,order_id FROM gg_deliveries').all().map(r=>[r.line_id,r.order_id]));
-      return {balance,botReady:airtime.botReady(),at:snap.at,stale:!!snap.stale,direct,pending:pending.all().map(row=>({id:row.id,at:row.created_at})),listed:available.length,items:[...snap.lines.values()].map(line=>({
+      return {balance,botReady:airtime.botReady(),at:snap.at,stale:!!snap.stale,direct,pending:pending.all().map(row=>({id:row.id,at:row.created_at})),listed:available.length,items:providerOrder(snap.lines.values()).map(line=>({
         ...summary(line),state:states.get(line.id),order:orderIds.get(line.id),reserved:reserved.has(fingerprint(line)),
         lastCountry:line.info?.last_seen_country,firstUse:line.info?.first_use,provider:line.info?.provider,
-      })).sort((a,b)=>rank[a.state]-rank[b.state])};
+      }))};
     }
     if (action==='list') {
       if (!owner || !enabled || direct) throw fault(403,'Sales unavailable');
@@ -375,7 +398,7 @@ export function createGgStore({ config, db, wallet, admin, settings=readConfig()
       exporting++;
       try {
         const items=await choose(user,parseIds(body.ids));
-        const workbook=await ggWorkbook(admin(user) ? items : items.map(({info,...safe})=>safe));
+        const workbook=await ggWorkbook(admin(user) ? providerOrder(items) : items.map(({info,...safe})=>safe));
         return workbook.buffer;
       } finally { exporting--; }
     }
