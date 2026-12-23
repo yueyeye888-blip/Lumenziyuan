@@ -1,0 +1,165 @@
+diff --git a/commerce/tgx-store.mjs b/commerce/tgx-store.mjs
+index ffa7ee6..9b16a63 100644
+--- a/commerce/tgx-store.mjs
++++ b/commerce/tgx-store.mjs
+@@ -1,2 +1,3 @@
++import { createTgxFavorites } from './tgx-favorites.mjs';
+ import { randomUUID } from 'node:crypto';
+ import { readFileSync } from 'node:fs';
+@@ -16,4 +17,6 @@ const apiPrefix = '/api/commerce/tgx';
+ const uiDir = new URL('./ui/tgx/', import.meta.url);
+ const assets = new Map([
++  [pagePath + '/products.mjs', ['../tgx-products.mjs', 'text/javascript']],
++  [pagePath + '/products.css', ['../tgx-products.css', 'text/css']],
+   [pagePath, ['index.html', 'text/html']],
+   [pagePath + '/', ['index.html', 'text/html']],
+@@ -69,4 +72,5 @@ export function createTgxStore({ root, db, wallet, config, readBody, supplier: i
+   const tgxConfig = loadTgxConfig(root || process.cwd(), config);
+   const supplier = injectedSupplier || createTgxSupplier(tgxConfig);
++  const favorites = createTgxFavorites({ db, supplier, readBody });
+   const origins = new Set([config.origin, ...(config.aliasOrigins || [])]);
+
+@@ -159,4 +163,6 @@ export function createTgxStore({ root, db, wallet, config, readBody, supplier: i
+     }
+
++    const selected = favorites.select(user, filtered, url.searchParams.get('favorites') === '1', catalog.byCode);
++    filtered = selected.items;
+     const total = filtered.length;
+     const totalPages = Math.max(1, Math.ceil(total / limit));
+@@ -174,4 +180,6 @@ export function createTgxStore({ root, db, wallet, config, readBody, supplier: i
+       limit,
+       totalPages,
++      favoriteCodes: selected.favoriteCodes,
++      unavailable: selected.unavailable,
+       fetchedAt: catalog.fetchedAt,
+       availableRaw: wallet.balance(user.id),
+@@ -419,4 +427,7 @@ export function createTgxStore({ root, db, wallet, config, readBody, supplier: i
+       }
+
++      if (pathname === apiPrefix + '/favorites') {
++        return json(res, 200, await favorites.handle(req, user));
++      }
+       if (pathname === apiPrefix + '/groups' && req.method === 'GET') {
+         if (!supplier.enabled) return json(res, 200, { connected: false, groups: [] });
+diff --git a/commerce/ui/bridge.js b/commerce/ui/bridge.js
+index 6b91928..0a5d9c5 100644
+--- a/commerce/ui/bridge.js
++++ b/commerce/ui/bridge.js
+@@ -30,4 +30,15 @@
+   let tgxPurchaseKey = null;
+   let tgxPurchasing = false;
++  let tgxProducts, catalogRequest = 0;
++  const productsReady = import('/__host/tgx/products.mjs').then(({ createTgxProducts }) => {
++    tgxProducts = createTgxProducts({
++      renderCards: renderTgxCards,
++      reload() {
++        if (!activeTgxGroup || showingWallet || tgxViewTab !== 'market') return;
++        tgxPage = 1;
++        void fetchTgxCatalog();
++      },
++    });
++  }).catch(() => console.warn('TGX product details unavailable'));
+
+   const isAdminUser = () => Boolean(ownerAccess ?? snapshot?.canManageAccounts);
+@@ -610,4 +621,8 @@
+   async function fetchTgxCatalog(force = false) {
+     if (!tgxPanel || !activeTgxGroup) return;
++    const request = ++catalogRequest;
++    await productsReady;
++    if (request !== catalogRequest || !activeTgxGroup) return;
++    const revision = tgxProducts?.revision;
+     const errEl = tgxPanel.querySelector('[data-tgx-error]');
+     const countEl = tgxPanel.querySelector('[data-tgx-count]');
+@@ -628,5 +643,7 @@
+       const res = await fetch('/api/commerce/tgx/catalog?' + params.toString(), { cache: 'no-store' });
+       const data = await res.json().catch(() => ({}));
++      if (request !== catalogRequest || !activeTgxGroup) return;
+       if (!res.ok || data.connected === false) throw new Error(data.error || '加载商品失败');
++      tgxProducts?.catalog(data, revision);
+       if (Array.isArray(data.groups)) {
+         tgxGroupsCache = data.groups;
+@@ -643,4 +660,14 @@
+       tgxPanel.querySelector('[data-tgx-page-num]').textContent = `${data.page} / ${data.totalPages}`;
+
++      renderTgxCards(grid, data);
++    } catch (error) {
++      if (request !== catalogRequest) return;
++      countEl.textContent = '';
++      errEl.textContent = error instanceof Error ? error.message : '加载失败';
++      grid.replaceChildren();
++    }
++  }
++
++  function renderTgxCards(grid, data) {
+       const items = data.items || [];
+       if (!items.length) {
+@@ -698,12 +725,8 @@
+         foot.append(pBox, buyBtn);
+         card.append(top, title, desc, foot);
++        tgxProducts?.decorate(card, item);
+         frag.append(card);
+       }
+       grid.replaceChildren(frag);
+-    } catch (error) {
+-      countEl.textContent = '';
+-      errEl.textContent = error instanceof Error ? error.message : '加载失败';
+-      grid.replaceChildren();
+-    }
+   }
+
+@@ -715,5 +738,7 @@
+     dlg.querySelector('[data-dlg-cat]').textContent = item.categoryName + (isAdminUser() ? ' · API: TGX' : '');
+     dlg.querySelector('[data-dlg-title]').textContent = item.name;
+-    dlg.querySelector('[data-dlg-desc]').textContent = item.description || '';
++    const description = dlg.querySelector('[data-dlg-desc]');
++    if (tgxProducts) tgxProducts.checkout(item, description);
++    else description.textContent = item.description || '';
+     dlg.querySelector('[data-dlg-loading]').hidden = false;
+     dlg.querySelector('[data-dlg-form]').hidden = true;
+diff --git a/commerce/ui/tgx/page.mjs b/commerce/ui/tgx/page.mjs
+index c94f928..7ce46cf 100644
+--- a/commerce/ui/tgx/page.mjs
++++ b/commerce/ui/tgx/page.mjs
+@@ -1,2 +1,5 @@
++import { createTgxProducts } from './products.mjs';
++let catalogRequest = 0;
++const products = createTgxProducts({ reload() { state.page = 1; void loadCatalog(); } });
+ const byId = id => document.getElementById(id);
+ const fmtU = raw => {
+@@ -104,4 +107,6 @@ function updateBalances(availableRaw, supplierBalanceUsd, isAdmin) {
+
+ async function loadCatalog(forceRefresh = false) {
++  const request = ++catalogRequest;
++  const revision = products.revision;
+   catalogError.textContent = '';
+   catalogSummary.textContent = '正在加载商品目录…';
+@@ -117,8 +122,10 @@ async function loadCatalog(forceRefresh = false) {
+     const res = await fetch('/api/commerce/tgx/catalog?' + params.toString(), { cache: 'no-store' });
+     const data = await res.json().catch(() => ({}));
++    if (request !== catalogRequest) return;
+     if (!res.ok || data.connected === false) {
+       throw new Error(data.error || '暂时无法加载海外账号目录，请稍后重试。');
+     }
+     updateBalances(data.availableRaw, data.supplierBalanceUsd, data.isAdmin);
++    products.catalog(data, revision);
+     state.page = data.page;
+     state.totalPages = data.totalPages;
+@@ -144,4 +151,5 @@ async function loadCatalog(forceRefresh = false) {
+     pageIndicator.textContent = `${data.page} / ${data.totalPages}`;
+   } catch (error) {
++    if (request !== catalogRequest) return;
+     catalogSummary.textContent = '';
+     catalogError.textContent = error instanceof Error ? error.message : '加载失败';
+@@ -209,4 +217,5 @@ function renderProducts(items) {
+     foot.append(priceWrap, btn);
+     card.append(top, title, desc, foot);
++    products.decorate(card, item);
+     frag.append(card);
+   }
+@@ -220,5 +229,5 @@ async function openBuyModal(item) {
+   buyCat.textContent = item.categoryName;
+   buyTitle.textContent = item.name;
+-  buyDesc.textContent = item.description || '';
++  products.checkout(item, buyDesc);
+   buyError.textContent = '';
+   buyLoading.hidden = false;

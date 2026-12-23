@@ -5,6 +5,7 @@ import SupplierTemplateLibrary from "@/components/supplier-template-library";
 import { EsimTabs, SimIcon, useEsimNavigation, useNumberSearch } from "@/components/esim-navigation";
 import { EstoniaMarket, EstoniaLines } from "@/components/estonia-mobile";
 import PurchaseHistory from "@/components/purchase-history";
+import { useTgxFavorites } from "@/components/tgx-favorites";
 import { MarketTableHost, useMarketTable, type MarketTableOptions } from "@/components/market-table-host";
 import { ResourceMarketDirectory, MarketCategoryHeader, useResourceMarket, matchesMarketBatch, type MarketCategoryId } from "@/components/resource-market";
 import { mailStatus } from "@/lib/mail-status.mjs";
@@ -435,7 +436,6 @@ export default function Home() {
   const market = useResourceMarket(() => setView("store"));
   const openEsim = useEsimNavigation(view, setView);
   const numberSearch = useNumberSearch(view,market.category?.id);
-  const showEsimMarket = view === "favorites" || (view === "store" && market.category?.id === "esim");
   const [activeGroup, setActiveGroup] = useState("全部资源");
   const [query, setQuery] = useState("");
   const [favoriteState, setFavoriteState] = useState<{ key: string; items: string[] }>({ key: "", items: [] });
@@ -464,6 +464,8 @@ export default function Home() {
   const isCustomer = viewer?.role === "customer";
   const favoriteKey = viewer?.userId ? (isCustomer ? `lumen-favorites:${viewer.userId}` : "lumen-favorites") : "";
   const favorites = favoriteState.key === favoriteKey ? favoriteState.items : [];
+  const tgxSaved = useTgxFavorites(view === "favorites", favorites.length);
+  const showEsimMarket = (view === "favorites" && !tgxSaved.showTgx) || (view === "store" && market.category?.id === "esim");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -724,7 +726,7 @@ export default function Home() {
           <NavItem
             icon={<Heart size={18} />}
             label="我的收藏"
-            badge={String(favorites.length)}
+            badge={String(favorites.length + tgxSaved.count)}
             active={view === "favorites"}
             onClick={() => setView("favorites")}
           />
@@ -899,6 +901,7 @@ export default function Home() {
         {view === "store" && market.category?.id === "email" && (
           viewer && <WarehouseView key={market.category.id} marketCategory={market.category.id} />
         )}
+        {tgxSaved.panel}
         {showEsimMarket && (
           <StoreView
             hideHeading={view === "store"}

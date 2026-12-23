@@ -71,6 +71,17 @@
 - 全站新购买通知沿用独立提醒机器人的发送权限。接收方必须是与 `TELEGRAM_DIRECT_ACTOR_ID` 匹配的私聊 ID。按订单合并已知销售与钱包扣款，同一笔批量购买显示数量。单独结算的续订逐笔提醒。消息只含订单摘要和脱敏账号。首次启动记录起始时间，后续重启从持久化记录恢复。网络失败或限流时延迟重试，若发送成功但未收到 Telegram 回执，极少数情况下可能收到重复消息。
 - 排查时检查 `sale_notice_clock.observed` 是否推进，以及 `sale_notice_queue` 中 `sent IS NULL` 的数量和下次重试时间 `due`。不要在工单里粘贴密钥、安装串或用户资料。
 
+## TGX 商品简介与收藏
+
+已接入 TGX 的实例支持点击商品卡片查看完整的供应商简介。简介按纯文本展示。点击爱心可收藏或取消收藏，侧栏「我的收藏」可切换 eSIM 与 TGX。TGX 商品按当前登录账号置顶，保存在 `data/commerce.sqlite` 的 `tgx_favorites` 表中，只记录用户 ID 和商品代码。价格与可售状态仍取自当前目录。迁机时随业务数据库一起迁移。
+
+TGX 基础模块由原实例单独管理。若恢复的是未接入本次改动的旧版 TGX 模块，请先在暂存目录还原该模块以及对应的 `commerce/ui/bridge.js`，再从仓库根目录校验并应用接口和页面改动。已更新的实例无需重复应用。仓库中的新组件和 `dist/` 已配套更新，未配置 TGX 的实例会沿用原收藏页。
+
+```sh
+git apply --check --directory=selfhost selfhost/deploy/tgx-favorites.patch
+git apply --directory=selfhost selfhost/deploy/tgx-favorites.patch
+```
+
 ## 验证与维护
 
 `npm test` 运行真实下单与续费接口的模拟供应商测试。`npm run smoke` 使用 OpenSSL、Node 和本机临时 HTTPS 端口启动一份干净实例，检查登录、数据库、分组、订单、续费、模板目录和邮件状态。
